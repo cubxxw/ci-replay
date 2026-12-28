@@ -37,3 +37,34 @@ Merge queues, release side effects, artifact equivalence, test-level coverage an
 The report starts with the requested policy, or all observed PR jobs selected. A job can be missing from the controls if its run did not need a job listing. Summary names supplied via `--gate` stay excluded. To change those names, inspect dependencies and regenerate from the snapshot. Each workflow keeps its own selection in memory until reload. Selecting no jobs hides every measurable failure.
 
 Bars use the same time scale within a workflow. The row lists the original first failing job, even if that job is deselected. The result indicates whether any of the original failures in that run still has a selected job. Hidden runs sort first, then the largest time gaps. Interacting with the page never changes the saved snapshot, terminal output or workflow. Verify any real repair with the affected tests.
+
+## Review and verification
+
+The default sample contains up to 20 runs per event across the requested scope. Fewer than three measurable failures prompts a larger sample. This is a display rule, not a statistical confidence estimate. The headline prioritizes the job name with the most sole failures, breaking ties by name. A checkout or job setup label prompts inspection. It cannot establish a root cause. Optional `--check-runners` reads check annotations on cancelled jobs only when a single-attempt PR failed without a failed job. It retains a flag for an explicit platform acquisition message. Missing evidence stays unknown.
+
+Pass a private review with `--offline BASE --review review.json` instead of `--gate`. The report shows the source revision so another person can inspect it. This is an attestation by the reviewer, not automatic YAML analysis. Use the exact repository, workflow ID, path and display names in the snapshot.
+
+```json
+{
+  "repo": "example/project",
+  "workflow_id": 123,
+  "path": ".github/workflows/ci.yml",
+  "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "reviewer": "agent",
+  "gates": [],
+  "needs": {"Build": ["Schema"]},
+  "unassigned_jobs": []
+}
+```
+
+- Omit the review and gate flags when dependencies are unknown. An empty reviewed gate list means the reviewer found no pure summaries. A nonempty list removes those names from independent signals. Never infer these roles from labels.
+- Optional `reviewer` records whether a human (`human`) or agent (`agent`) reviewed the source. It is self-reported.
+- Optional `needs` lists **all** confirmed direct prerequisites for a job. Use it only for consistent dependencies across revisions. The interval runs from the last uniquely identified successful prerequisite completion to job start. It includes scheduling overhead. Missing, duplicated, skipped or overlapping prerequisites yield no estimate.
+- Optional `unassigned_jobs` lists cancelled PR job IDs independently confirmed by GitHub annotations. It only explains missing observations. It cannot change the loss denominator.
+- Timing cards use per-run intervals and show each sample size. For the highlighted signal they require a single independent failing job instance. The first failed step end to that job end is potential diagnostic lead time. The first failed job end to workflow completion uses all measurable failures. Both can coexist with a long wait before startup. Neither measures when a human saw an error.
+
+### Comparing a repair
+
+`--run ID --save AFTER` reads a single completed PR and its first-attempt jobs, including successful step labels for verification. It rejects reruns. `--verify AFTER` uses a separate offline snapshot. It requires the same repository, push branch scope, workflow ID and path, a distinct PR run created after the baseline window and capture time, and matching synthetic status. Push branch scope does not establish a PR's base. Supply the independently obtained full head SHA with `--expect-sha`. Without it verification remains provisional.
+
+The comparison checks the formerly failed job names, their successful conclusions and the names of originally failing steps. It includes independent failures even without usable timestamps and checks name uniqueness against all sibling jobs and steps, including skipped ones. Old snapshots without step uniqueness metadata remain replayable but cannot confirm a repair. A missing step list, skipped, renamed or ambiguous match requires review. A workflow may be green without confirming the original failures. A confirmation covers these labels only. Compare actual checkout, commands, step conditions, test counts and environments separately. A new run stays outside historical medians and counts. Both snapshots and the review remain private. Copied plans use fixed instructions and evidence links, never raw step text.

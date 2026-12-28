@@ -2,6 +2,7 @@
 """Read-only GitHub Actions comparisons. Python 3.9+, no dependencies."""
 
 import argparse
+import difflib
 import base64
 import hashlib
 from collections import Counter, defaultdict
@@ -14,6 +15,8 @@ from statistics import median
 import subprocess
 import sys
 from urllib.parse import urlencode, quote
+
+from insights import profile, validate_review, verify
 
 RUN = "id event workflow_id path head_sha created_at run_attempt status conclusion".split()
 JOB = "id run_id run_attempt name started_at completed_at status conclusion".split()
@@ -85,7 +88,29 @@ def check_repo(repo):
         raise ValueError("Use OWNER/REPO on github.com")
 
 
-def collect(repo, workflow, branch, sample):
+def check_runners(repo, run):
+    """Only record a positive platform signal, never annotation text or log data."""
+    if not failed(run) or any(j["conclusion"] == "failure" for j in run["jobs"]):
+        return
+    for job in run["jobs"]:
+        if job["conclusion"] != "cancelled":
+            continue
+        ident = job["id"]
+        if type(ident) is not int or ident <= 0:
+            raise ValueError("Invalid check ID")
+        pages = api(f"repos/{repo}/check-runs/{ident}/annotations?per_page=100", True)
+        if any(
+            item.get("path") == ".github"
+            and item.get("message", "").startswith(
+                "The job was not acquired by Runner of type "
+            )
+            for page in pages
+            for item in page
+        ):
+            job["runner_unassigned"] = True
+
+
+def collect(repo, workflow, branch, sample, inspect_runners=False):
     check_repo(repo)
     base = "repos/" + repo
     branch = branch or api(base)["default_branch"]
@@ -124,6 +149,8 @@ def collect(repo, workflow, branch, sample):
         if rid not in wanted:
             continue
         r["jobs"] = read_jobs(repo, rid)
+        if inspect_runners:
+            check_runners(repo, r)
     return dict(
         schema=1,
         repo=repo,
@@ -133,7 +160,45 @@ def collect(repo, workflow, branch, sample):
     )
 
 
-def read_jobs(repo, rid):
+def capture_run(repo, rid, branch):
+    """Read exactly one post-change PR with the successful step names needed for comparison."""
+    check_repo(repo)
+    if type(rid) is not int or rid <= 0:
+        raise ValueError("Invalid run ID")
+    row = api(f"repos/{repo}/actions/runs/{rid}")
+    if (
+        row["repository"]["full_name"].lower() != repo.lower()
+        or row["id"] != rid
+        or row["event"] != "pull_request"
+        or not single(row)
+        or row["conclusion"] not in ("failure", "success")
+    ):
+        raise ValueError("Choose a completed PR run without reruns in this repository")
+    run = fields(row, RUN)
+    run["jobs"] = read_jobs(repo, rid, passed=True)
+    return dict(
+        schema=1,
+        repo=repo,
+        branch=branch or api("repos/" + repo)["default_branch"],
+        runs=[run],
+        fetched=datetime.now(timezone.utc).isoformat(),
+    )
+
+
+def current_repo():
+    try:
+        repo = subprocess.check_output(
+            ["gh", "repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"],
+            text=True,
+            timeout=30,
+        ).strip()
+    except (OSError, subprocess.SubprocessError):
+        raise ValueError("Cannot resolve the project. Use --repo OWNER/REPO.") from None
+    check_repo(repo)
+    return repo
+
+
+def read_jobs(repo, rid, passed=False):
     check_repo(repo)
     if type(rid) is not int or rid <= 0:
         raise ValueError("Invalid run ID")
@@ -142,11 +207,22 @@ def read_jobs(repo, rid):
     for page in parts:
         for j in page["jobs"]:
             record = fields(j, JOB)
+            steps = j.get("steps", []) if passed or j["conclusion"] == "failure" else []
+            counts = Counter(step["name"] for step in steps)
             if j["conclusion"] == "failure":
                 record["failed_steps"] = [
-                    fields(step, ("number", "name", "completed_at"))
-                    for step in j.get("steps", [])
+                    dict(
+                        fields(step, ("number", "name", "completed_at")),
+                        unique_name=counts[step["name"]] == 1,
+                    )
+                    for step in steps
                     if step.get("conclusion") == "failure"
+                ]
+            if passed:
+                record["passed_steps"] = [
+                    step["name"]
+                    for step in steps
+                    if step.get("conclusion") == "success" and counts[step["name"]] == 1
                 ]
             rows.append(record)
     if len(rows) != parts[0]["total_count"]:
@@ -351,18 +427,22 @@ def summary(runs, keep=(), drop=(), gates=()):
             names=sorted(keep or drop),
             retained=len(times) - len(lost),
             lost_runs=lost,
-            verdict="counterexample"
-            if lost
-            else "no_counterexample_observed"
-            if times
-            else "insufficient_data",
+            verdict=(
+                "counterexample"
+                if lost
+                else "no_counterexample_observed" if times else "insufficient_data"
+            ),
         )
     return result
 
 
-def analyze(snap, keep=(), drop=(), gates=(), workflow=None):
+def analyze(snap, keep=(), drop=(), gates=(), workflow=None, review=None):
     if snap.get("schema", 1) != 1:
         raise ValueError("Unsupported snapshot format")
+    if review is not None:
+        if gates:
+            raise ValueError("Use either a review or explicit gates")
+        workflow, gates = validate_review(review, snap, workflow)
     runs = snap["runs"]
     if not isinstance(runs, list) or len({r["id"] for r in runs}) != len(runs):
         raise ValueError("Invalid or duplicate run IDs, refresh snapshot")
@@ -408,10 +488,22 @@ def analyze(snap, keep=(), drop=(), gates=(), workflow=None):
         }
         unknown = (selected | set(gates)) - seen
         if unknown:
-            raise ValueError(
-                "No observed PR job with exact name(s): " + json.dumps(sorted(unknown))
+            choices = sorted(seen)
+            close = difflib.get_close_matches(
+                sorted(unknown)[0], choices, n=5, cutoff=0.45
             )
-    return {k: summary(v, keep, drop, gates) for k, v in sorted(by.items())}
+            raise ValueError(
+                "No exact job match / 找不到该任务 "
+                + json.dumps(sorted(unknown), ensure_ascii=False)
+                + ". Use a displayed name / 请使用实际任务名 "
+                + json.dumps(close or choices[:10], ensure_ascii=False)
+            )
+    reports = {}
+    for key, group in sorted(by.items()):
+        result = summary(group, keep, drop, gates)
+        profile(result, group, review or {}, stamp)
+        reports[key] = result
+    return reports
 
 
 def render(snap, reports):
@@ -502,6 +594,16 @@ def render(snap, reports):
                             diff["push_result"],
                         )
                     break
+        if "verification" in z:
+            v = z["verification"]
+            print("Follow-up:", evidence(v["run"]), v["sha"], v["conclusion"])
+            for check in v["checks"]:
+                print(" ", json.dumps(check["name"]), check["status"])
+            print(
+                "Historical failure checks confirmed."
+                if v["confirmed"]
+                else "Verification requires review."
+            )
         if "what_if" in z:
             w = z["what_if"]
             if n:
@@ -534,6 +636,8 @@ def html_report(payload, language):
         "<", r"\u003c"
     )
     document = template.read_text(encoding="utf-8")
+    decisions = template.with_name("decision.js").read_text(encoding="utf-8")
+    document = document.replace("/* DECISIONS */", decisions)
     script = document.split("<script>", 1)[1].split("</script>", 1)[0]
     digest = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
     return (
@@ -543,9 +647,50 @@ def html_report(payload, language):
     )
 
 
+def render_chinese(snap, reports):
+    print("CI Replay · " + json.dumps(snap["repo"], ensure_ascii=False))
+    if not reports:
+        print("没有匹配的运行记录。请核对仓库和工作流。")
+    for key, z in reports.items():
+        print(json.dumps(key, ensure_ascii=False))
+        print(
+            f"PR 运行 {z['pr']} 次，失败 {z['failure_total']} 次，可回放 {z['measurable']} 次。"
+            f"已结束的重跑 {len(z['reruns'])} 次。"
+        )
+        if z["priority"]:
+            item = z["signals"][z["priority"]]
+            print(
+                "建议保留",
+                json.dumps(z["priority"], ensure_ascii=False),
+                f"。{item['count']} 次只有这个任务名报告失败。",
+            )
+            if not snap.get("synthetic"):
+                print(
+                    f"https://github.com/{snap['repo']}/actions/runs/{item['example']}"
+                )
+            tail = item["step_tail_s"]
+            if tail["n"]:
+                print(
+                    f"失败步骤结束到任务结束的中位间隔为 {tail['median']:g} 秒，共 {tail['n']} 条。"
+                )
+        elif not z["measurable"]:
+            print("缺少可回放的失败记录，保留现有检查并核对缺失原因。")
+        if "what_if" in z and z["measurable"]:
+            print(f"模拟漏报 {len(z['what_if']['lost_runs'])} / {z['measurable']} 次。")
+        if "verification" in z:
+            print(
+                "已核对历史失败项。"
+                if z["verification"]["confirmed"]
+                else "复验仍有待核对项。"
+            )
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     g = p.add_mutually_exclusive_group(required=True)
+    g.add_argument(
+        "--here", action="store_true", help="Use the current GitHub project via gh"
+    )
     g.add_argument("--repo", help="OWNER/REPO on GitHub.com (requires gh)")
     g.add_argument(
         "--offline", type=Path, help="Replay a saved snapshot without network access"
@@ -567,6 +712,27 @@ def main():
     p.add_argument(
         "--save", type=Path, help="Write metadata snapshot to a NEW local file"
     )
+    p.add_argument(
+        "--check-runners",
+        action="store_true",
+        help="Read annotations for failed PRs with only cancelled signals",
+    )
+    p.add_argument(
+        "--review",
+        type=Path,
+        help="Checked dependencies and summaries for one workflow (JSON)",
+    )
+    p.add_argument(
+        "--run",
+        type=int,
+        help="Capture one completed PR run for later verification (use --save)",
+    )
+    p.add_argument(
+        "--verify",
+        type=Path,
+        help="Compare an offline baseline with a newer single-run snapshot",
+    )
+    p.add_argument("--expect-sha", help="Pin verification to this full PR head SHA")
     selection = p.add_mutually_exclusive_group()
     selection.add_argument(
         "--keep", action="append", help="Only keep this exact job name (repeatable)"
@@ -597,14 +763,42 @@ def main():
         p.error("Refusing to overwrite a report")
     if a.html and a.save and a.html.resolve() == a.save.resolve():
         p.error("Choose separate report and snapshot paths")
-    if not a.repo and (a.branch or a.sample is not None or a.save):
+    if a.check_runners and (a.run is not None or not (a.repo or a.here)):
+        p.error("--check-runners requires a live history via --repo or --here")
+    if a.run is not None and (
+        a.run <= 0
+        or not a.save
+        or not (a.repo or a.here)
+        or a.sample
+        or a.workflow
+        or a.review
+        or a.gate
+        or a.keep
+        or a.drop
+    ):
+        p.error(
+            "Use --run with --repo or --here and --save, without filters or policies"
+        )
+    if a.review and (a.gate or a.repo or a.here):
+        p.error("Apply --review to an offline snapshot without --gate")
+    if a.verify and not a.offline:
+        p.error("Use --verify with --offline")
+    if a.expect_sha is not None and (
+        not a.verify or not re.fullmatch("[a-f0-9]{40}", a.expect_sha)
+    ):
+        p.error("Use --expect-sha with --verify and a full lowercase commit SHA")
+    if not (a.repo or a.here) and (a.branch or a.sample is not None or a.save):
         p.error("Branch, sample and save require --repo")
     if a.sample is not None and a.sample < 1:
         p.error("Choose a positive sample size")
     if a.save and a.save.exists():
         p.error("Refusing to overwrite a snapshot")
-    if a.repo:
-        snap = collect(a.repo, a.workflow, a.branch, a.sample or 20)
+    if a.here:
+        a.repo = current_repo()
+    if a.run is not None:
+        snap = capture_run(a.repo, a.run, a.branch)
+    elif a.repo:
+        snap = collect(a.repo, a.workflow, a.branch, a.sample or 20, a.check_runners)
     else:
         source = (
             Path(__file__).resolve().parents[1] / "assets" / "demo.json"
@@ -615,20 +809,28 @@ def main():
     check_repo(snap["repo"])
     if not isinstance(snap["branch"], str) or not snap["branch"]:
         raise ValueError("Missing branch")
+    review = json.loads(a.review.read_text(encoding="utf-8")) if a.review else None
+    if a.review and not isinstance(review, dict):
+        raise ValueError("Expected a workflow review object")
     reports = analyze(
         snap,
         a.keep or (),
         a.drop or (),
         a.gate or (),
         a.workflow if not a.repo else None,
+        review,
     )
+    if a.verify:
+        later = json.loads(a.verify.read_text(encoding="utf-8"))
+        verify(snap, later, reports, a.expect_sha, stamp, jobs, review, a.gate or ())
     payload = dict(
         schema=1,
         repo=snap["repo"],
         branch=snap["branch"],
         synthetic=bool(snap.get("synthetic")),
         fetched=snap.get("fetched"),
-        gates=a.gate or [],
+        gates=review["gates"] if review else a.gate or [],
+        review=review,
         workflows=reports,
     )
     if a.html:
@@ -638,14 +840,16 @@ def main():
     if a.html:
         write_new(a.html, page)
         print("Local HTML report:", ascii(str(a.html.resolve())), file=sys.stderr)
-    if (a.drop or a.keep) and not a.gate and not a.json:
+    if (a.drop or a.keep) and not (a.gate or review or a.json):
         print(
-            "No summary jobs excluded. Verify dependencies before trusting retained signals."
+            "汇总任务尚未核实，请先检查工作流依赖。"
+            if a.lang == "zh-CN"
+            else "No summary jobs excluded. Verify dependencies before trusting retained signals."
         )
     if a.json:
         print(json.dumps(payload, allow_nan=False))
     else:
-        render(snap, reports)
+        (render_chinese if a.lang == "zh-CN" else render)(snap, reports)
 
 
 if __name__ == "__main__":
@@ -660,4 +864,6 @@ if __name__ == "__main__":
         AttributeError,
         IndexError,
     ) as exc:
-        sys.exit("No verdict: " + ascii(str(exc)))
+        message = "".join(c if c.isprintable() else " " for c in str(exc))
+        prefix = "未生成结论，请核对输入。 " if "zh-CN" in sys.argv else "No verdict: "
+        sys.exit(prefix + message)
