@@ -1,51 +1,45 @@
 # CI Replay
 
-**Find the CI bottleneck and see which checks catch unique failures.** Paste this into a coding agent. · [简体中文](README.zh-CN.md)
+[Try the interactive demo](https://cubxxw.github.io/ci-replay/) · [简体中文](README.zh-CN.md) · [How it works](METHOD.md)
+
+**If you moved Windows tests to a nightly build, which pull request would slip through?**
+
+CI Replay is an agent skill and a Python CLI for GitHub Actions. Replay past failures, find slow feedback and see what changed on a later PR. Your workflows stay untouched.
+
+[![In the example, leaving only Linux checked hides 1 of 3 failures. Open the interactive demo.](docs/replay-en.png)](https://cubxxw.github.io/ci-replay/)
+
+**Try it without signing in.** [Open the example](https://cubxxw.github.io/ci-replay/) and check **Windows** to catch all three failures again. Now uncheck **Linux**. Run **#2** loses its only failure signal. The data is synthetic.
+
+## Try it on your project
+
+Paste this into your coding agent. If the skill is already installed, start with the second line.
 
 ```text
-Install ci-replay for this project from https://github.com/cubxxw/ci-replay.
-Review CI read-only. Give me a local interactive report with the top problem, evidence and a next step. Leave code unchanged.
+Install ci-replay in this project from https://github.com/cubxxw/ci-replay.
+Use ci-replay to find why CI is slow or failing. Read only.
+Save a local interactive report with the first fix to try and links to the runs.
 ```
 
-Already installed? Ask “Use ci-replay to find out why CI is slow.” Reports work offline.
-
-**Which failures would you miss if you moved a check out of pull requests?** Switch off Windows in the demo and one of three failures disappears. Expand the row to see the exact step. Try the same change on your project before editing the workflow.
-
-![Interactive report preview. Removing Windows hides run 1. The example links this to a failing path test.](docs/replay-en.png)
-
-## Install
-
-In the target repository, run the [Skills CLI](https://github.com/vercel-labs/skills) and choose your agent.
+Prefer the terminal? Run this in your repository and choose your agent.
 
 ```sh
 npx skills add cubxxw/ci-replay --skill ci-replay
 ```
 
-For **Codex**, run this non-interactive project install.
+Live history requires Python 3.9+ and [GitHub CLI](https://cli.github.com/) signed in with Actions read access on GitHub.com. No pip packages needed. Saved snapshots work offline.
+
+<details>
+<summary>Install for Codex, copy without Node or run the example offline</summary>
+
+For Codex, install a project copy without prompts.
 
 ```sh
 npx -y skills add cubxxw/ci-replay --skill ci-replay -a codex --copy -y
 ```
 
-**Without Node**, extract the [release ZIP](https://github.com/cubxxw/ci-replay/releases/latest) into your agent’s skills directory, keeping the whole `ci-replay/` folder. You can also copy [skills/ci-replay](skills/ci-replay) from a clone. If your agent needs a restart to discover skills, have it read the installed `SKILL.md` directly for this session. Run its scripts relative to that file.
+Without Node, copy the entire [ci-replay folder](skills/ci-replay) into your agent’s skills directory. If needed, have the agent read the installed `SKILL.md` directly.
 
-Use Python 3.9+ with no pip dependencies. Live history needs [GitHub CLI](https://cli.github.com/) signed in to GitHub.com with Actions read access. The demo and saved snapshots work offline.
-
-## Diagnose, repair and verify
-
-1. **Inspect the recommendation.** Check sample size and exclusions. Simulate removing a job and open the hidden runs. Inspect the workflow and scripts before excluding any summary. Fewer than three measurable failures triggers a sample warning.
-2. **Choose the scope.** Copy a read-only investigation or a local repair request, including evidence, test criteria and rollback conditions. Paste the request into your agent to start work. The page never edits files or triggers CI. Synthetic demos offer diagnosis only.
-3. **Bring back evidence.** Once a new PR run exists, ask the agent to verify the prior failures against the expected PR head and the saved baseline. Save a separate report.
-
-For local changes you can also ask directly.
-
-```text
-Make and test evidence-backed local fixes. Keep all checks. List changed files, outstanding verification and rollback steps. Do not push, trigger CI or deploy.
-```
-
-## Try the interactive demo
-
-[Download the older v0.2.0 demo](https://github.com/cubxxw/ci-replay/releases/download/v0.2.0/ci-replay-demo.html) and open it in a browser with JavaScript enabled. For the new diagnosis and verification features, build the demo from the latest source.
+To try the CLI without a GitHub account, clone this repository and run the bundled example. Open `demo.html` in your browser.
 
 ```sh
 git clone https://github.com/cubxxw/ci-replay.git
@@ -53,13 +47,33 @@ cd ci-replay
 python3 skills/ci-replay/scripts/replay.py --demo --drop Windows --gate 'Merge gate' --html demo.html
 ```
 
-Open `demo.html`. Select Windows again to recover the missing signal. Uncheck Linux to see a different run disappear. Toggle the language or expand a row to inspect job timing and failed steps. Nothing on the page changes your CI.
+</details>
 
-**Why the gate matters.** Run the demo again without `--gate 'Merge gate'`, choosing a new output file. All three failures appear detectable because a summary job repeats the Windows failure. Inspect the workflow’s dependencies before excluding a summary. A job that also performs independent checks must stay in the analysis.
+## Why did run #1 disappear?
 
-## Investigate a real repository
+Choose **Hidden runs** in the original demo. Windows failed at **Test paths with spaces**. Linux passed. A second red job, `Merge gate`, only repeated the Windows result. Counting that summary as another test would make all three failures look detectable.
 
-From this source checkout, replace `OWNER/REPO` and the workflow filename. Use a private output directory outside the repository. Omit `--workflow` for a first pass across workflows.
+![Run 1 failed on Windows at 2m 40s. Run 2 failed on Linux with another five minutes until the last job finished.](docs/evidence-en.png)
+
+**What to do next.** Keep Windows. For faster feedback, investigate run **#2** as soon as Linux fails. The striped five minutes show how long the remaining jobs ran after the failure. They do not establish potential savings.
+
+In your project, read the workflow dependencies and scripts before excluding any summary. Keep jobs that perform their own checks. A replay holds other outcomes fixed. Even zero observed misses cannot prove that dropping a check is safe.
+
+## From diagnosis to a verified fix
+
+1. **Diagnose.** Check the sample and exclusions, open a failing step and save the baseline snapshot. Fewer than three measurable failures triggers a warning.
+2. **Repair.** On a real report, copy the investigation or local repair request into your agent. The page only prepares the request. You can also use the prompt below.
+3. **Verify.** After the PR runs, compare the baseline with the first attempt on the exact new commit. Check which failed jobs passed, changed names or never ran.
+
+```text
+Make and test the smallest local fix supported by the report. Keep all checks.
+List changes, remaining verification and rollback steps. Do not push, trigger CI or deploy.
+```
+
+<details>
+<summary>CLI walkthrough · save a baseline, replay checks and verify a PR</summary>
+
+From a clone of this repository, replace `OWNER/REPO` and the workflow filename. Use a private output directory outside the repository. Omit `--workflow` for a first pass across workflows.
 
 ```sh
 out=$(mktemp -d)
@@ -94,6 +108,8 @@ python3 skills/ci-replay/scripts/replay.py --offline "$out/history.snapshot.json
 
 Compare one later completed first-attempt PR in the same repository and workflow. Renamed, skipped, missing or ambiguous jobs require inspection. Passing historical failure labels on a pinned head still requires checking commands and coverage. See [review format and limits](METHOD.md#review-and-verification).
 
+</details>
+
 ## Privacy and development
 
 Reports are standalone files. They make no automatic network requests. Following a run, job or reviewed workflow link opens GitHub. Reports, JSON and snapshots may contain private paths, job and step labels, IDs and commit SHAs. Keep them out of commits and public issues. The CLI refuses to overwrite files. It has no built-in telemetry and never downloads logs. The optional installer has its own [telemetry controls](https://github.com/vercel-labs/skills#telemetry).
@@ -104,4 +120,4 @@ python3 -B -m unittest discover -s tests
 
 Tests run offline. Contributions should include a synthetic regression case with expected behavior.
 
-[MIT](LICENSE) · [Agent instructions](skills/ci-replay/SKILL.md) · [Releases](https://github.com/cubxxw/ci-replay/releases)
+[Refresh the demo and screenshots](tools/README.md) · [MIT](LICENSE) · [Agent instructions](skills/ci-replay/SKILL.md) · [Releases](https://github.com/cubxxw/ci-replay/releases)
