@@ -16,6 +16,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Run offline regression tests
+        run: python3 -B -m unittest discover -s tests
       - name: Replay the bundled fixture without credentials
         run: |
           python3 -B skills/ci-replay/scripts/replay.py --demo --drop Windows --gate 'Merge gate' --html "$RUNNER_TEMP/report.html" --json > "$RUNNER_TEMP/out.json"

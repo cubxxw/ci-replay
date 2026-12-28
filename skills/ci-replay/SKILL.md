@@ -10,6 +10,12 @@ Work in the target project. Read its instructions, check the current diff, ident
 
 **Scope.** A review or a question authorizes diagnosis only. If asked to improve or fix, make supported, reversible local changes and verify them under project rules. The CLI only reads Actions metadata and writes requested local files. The agent edits the target project separately. Installation alone does not authorize changes.
 
+## Start with a decision
+
+Treat “check our CI” as a read-only request. Infer the project and language, preserve all checks, and lead with one recommendation. Do not require the user to supply job IDs, gate names or CLI syntax. Give the number of measurable failures and exclusions beside the recommendation. For fewer than three measurable failures offer to widen the sample to 100 per event within the authorized read budget. This is a usability cue, not a confidence threshold.
+
+For a long investigation, keep one progress summary with current stage, elapsed time, evidence links and the next decision. Call attention to a new blocker, changed diagnosis, an authorization boundary or the final result. Follow any host reporting requirements.
+
 ## Choose the source
 
 Python 3.9 or later. Live reads require GitHub CLI with Actions read access on github.com. Offline snapshots and the bundled demo need no login.
@@ -18,7 +24,7 @@ Run `scripts/replay.py` relative to this skill directory. Keep user-provided sna
 
 - Demo: `python3 scripts/replay.py --demo --gate 'Merge gate' --drop Windows`.
 - Existing snapshot: `python3 scripts/replay.py --offline FILE --json`.
-- Authorized live read: `python3 scripts/replay.py --repo OWNER/REPO --workflow ci.yml --json`. Omit the filter to discover workflows. Default sample is 20 latest runs per event, adjustable with `--sample N`. Pushes default to the default branch. PRs can target other branches.
+- Authorized live read: `python3 scripts/replay.py --repo OWNER/REPO --workflow ci.yml --json`. From the target checkout, `--here` resolves the GitHub repository through gh. Check the selected owner and repository, especially for forks. Omit the filter to discover workflows. Use `--check-runners` to inspect check annotations for runner acquisition failures where applicable. Default sample is 20 latest runs per event, adjustable with `--sample N`. Pushes default to the default branch. PRs can target other branches.
 - To compare multiple policies, prefer a single capture with `--save NEW.snapshot.json` in a private temporary directory. Snapshots include job names and failed step labels. Never commit them by default. Reuse that file via `--offline`. If there is no usable history, inspect the local configuration and reproduce what you can. Report the missing evidence. Never substitute demo data for project results.
 
 ## Show the result
@@ -30,6 +36,8 @@ Try this synthetic example from the skill directory.
 ```sh
 python3 scripts/replay.py --demo --gate 'Merge gate' --drop Windows --html demo.html
 ```
+
+Preserve a private baseline via `--save` for later verification. Only the snapshot from that flag can serve as the baseline. Prefer one report with a readable verdict, the proposed action, a direct evidence link and explicit uncertainty. Use the language of the request in chat. A copied instruction is a draft. Apply it only when the user submits it.
 
 ## Probe the change
 
@@ -43,6 +51,8 @@ For slow feedback, separate the interval before a job started from its elapsed t
 
 For same-head pairs, inspect disagreements first. Compare actual checkout, base, event, command, dependency versions, environment, trust and side effects before proposing reuse. A matching head SHA alone is insufficient. PR and push samples do not include merge groups or release events such as workflow_run.
 
+For a checked workflow, store a separate local `review.json` and replay with `--offline BASE --review review.json`. Include `repo`, numeric `workflow_id`, `path`, full reviewed `revision` and `gates` (an empty array explicitly means none). Set `reviewer` to `agent` for your own source review, or `human` for a confirmed manual review. Optionally map a job display name to all its confirmed prerequisite display names in `needs`. Only list `unassigned_jobs` as numeric cancelled job IDs when platform annotations confirm acquisition failure. A review scopes the report to one workflow. If the role changed during the sample, split it before using the review. Leave an unchecked workflow provisional. Never infer runner exhaustion from cancellation alone.
+
 ## Investigate and improve
 
 Connect the most consequential signal to the owning command or dependency. Inspect the actual workflow revision when it differs from the current checkout. Follow reusable workflows, matrix values, conditions, concurrency settings and package scripts as relevant. Compare the same inputs before calling two steps redundant. Reproduce the failure locally where feasible. If a log is needed, use only authorized, relevant output and redact sensitive values.
@@ -50,6 +60,10 @@ Connect the most consequential signal to the owning command or dependency. Inspe
 When a fix is requested, address the demonstrated cause in the workflow, test harness or application. Preserve assertions, required status names, event coverage, trust boundaries and release behavior. Do not hide a failure by removing its test, broadening retries or ignoring errors. If there is no defensible change, explain the missing evidence and give the smallest discriminating next check.
 
 Verify against the baseline. Run the affected command and a regression case under the project's test policy. For workflow edits also validate syntax, triggers and dependencies, including cancellation and skipped jobs. Check the diff for unrelated edits. For efficiency claims compare like-for-like runs or state that the gain is unmeasured. An offline replay does not test edited code. Distinguish local checks from live CI. Include a rollback condition and the specific change to undo. Remote writes, retries, cancellations, spending and deployment require their own authorization.
+
+## Close the loop
+
+When a later PR run is authorized for reading, save it separately with `--repo OWNER/REPO --run RUN_ID --save AFTER`. Use the same branch scope. Use `--offline BASE --verify AFTER --expect-sha FULL_PR_HEAD_SHA --html NEW.html --json` with the original review or gate selection. Determine the expected head independently from the PR. No live calls are allowed while replaying offline files. Use a fresh completed first-attempt PR, not a retry or a push. Check the workflow ID and path, missing names, skipped steps, commands and coverage. Report any unverified items. One passing run cannot establish durable performance improvements. Attribute changes already landed on the base separately from the candidate.
 
 ## Report
 

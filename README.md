@@ -1,17 +1,17 @@
 # CI Replay
 
-**Paste this into your coding agent** · [简体中文](README.zh-CN.md)
+**Find the CI bottleneck and see which checks catch unique failures.** Paste this into a coding agent. · [简体中文](README.zh-CN.md)
 
 ```text
-Install ci-replay from https://github.com/cubxxw/ci-replay for this project,
-read its SKILL.md, diagnose our GitHub Actions failures and delays, show me
-an interactive local report, then make and test evidence-backed local fixes
-without weakening checks, pushing changes or triggering CI.
+Install ci-replay for this project from https://github.com/cubxxw/ci-replay.
+Review CI read-only. Give me a local interactive report with the top problem, evidence and a next step. Leave code unchanged.
 ```
+
+Already installed? Ask “Use ci-replay to find out why CI is slow.” Reports work offline.
 
 **Which failures would you miss if you moved a check out of pull requests?** Switch off Windows in the demo and one of three failures disappears. Expand the row to see the exact step. Try the same change on your project before editing the workflow.
 
-![Interactive report preview. Removing Windows hides run 1. The failed step tests paths with spaces.](docs/replay-en.png)
+![Interactive report preview. Removing Windows hides run 1. The example links this to a failing path test.](docs/replay-en.png)
 
 ## Install
 
@@ -31,19 +31,21 @@ npx -y skills add cubxxw/ci-replay --skill ci-replay -a codex --copy -y
 
 Use Python 3.9+ with no pip dependencies. Live history needs [GitHub CLI](https://cli.github.com/) signed in to GitHub.com with Actions read access. The demo and saved snapshots work offline.
 
-## Want a review without edits?
+## Diagnose, repair and verify
+
+1. **Inspect the recommendation.** Check sample size and exclusions. Simulate removing a job and open the hidden runs. Inspect the workflow and scripts before excluding any summary. Fewer than three measurable failures triggers a sample warning.
+2. **Choose the scope.** Copy a read-only investigation or a local repair request, including evidence, test criteria and rollback conditions. Paste the request into your agent to start work. The page never edits files or triggers CI. Synthetic demos offer diagnosis only.
+3. **Bring back evidence.** Once a new PR run exists, ask the agent to verify the prior failures against the expected PR head and the saved baseline. Save a separate report.
+
+For local changes you can also ask directly.
 
 ```text
-Use ci-replay to review this repository's CI without editing it.
-Check workflow dependencies and reruns, link the strongest example,
-and give me a local HTML report and a reversible recommendation.
+Make and test evidence-backed local fixes. Keep all checks. List changed files, outstanding verification and rollback steps. Do not push, trigger CI or deploy.
 ```
-
-For a repair request, the agent follows the failing step to the workflow, script or application code, reproduces the issue where possible and tests the patch. Ask for the original evidence, changed files, checks actually run and any remaining live verification. The Python CLI itself only reads history and writes requested local files. Changes require an agent with workspace access and your permission.
 
 ## Try the interactive demo
 
-[Download the standalone demo](https://github.com/cubxxw/ci-replay/releases/download/v0.2.0/ci-replay-demo.html) and open it in a browser with JavaScript enabled. Or build it locally from a clone.
+[Download the older v0.2.0 demo](https://github.com/cubxxw/ci-replay/releases/download/v0.2.0/ci-replay-demo.html) and open it in a browser with JavaScript enabled. For the new diagnosis and verification features, build the demo from the latest source.
 
 ```sh
 git clone https://github.com/cubxxw/ci-replay.git
@@ -77,9 +79,24 @@ python3 skills/ci-replay/scripts/replay.py --offline "$out/history.snapshot.json
 - **Potential duplicates.** Inspect disagreements on matching head SHAs. The [actual checkout](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request) can differ across events.
 - **Limits.** The replay keeps job outcomes fixed. Other failures may be unrelated. No observed losses, missing records or an empty history cannot establish coverage, savings or a safe skip. See [how it counts](METHOD.md).
 
+## Verify a later PR
+
+Inside the target checkout use `--here` in place of `--repo OWNER/REPO`. Add `--check-runners` to check annotations on failed PRs with cancellations but no failed jobs. Only a positive acquisition-failure flag is saved. Keep the baseline from `--save`. Analysis JSON is a different format.
+
+Reuse the private directory above. Replace the run ID, full 40-character PR head SHA and verified summary name. With no summaries you can fill out the report’s review template and replace `--gate` with `--review review.json`.
+
+```sh
+python3 skills/ci-replay/scripts/replay.py --repo OWNER/REPO --run RUN_ID --save "$out/after.snapshot.json"
+python3 skills/ci-replay/scripts/replay.py --offline "$out/history.snapshot.json" \
+  --gate 'Merge gate' --verify "$out/after.snapshot.json" --expect-sha FULL_PR_HEAD_SHA \
+  --html "$out/verified.html"
+```
+
+Compare one later completed first-attempt PR in the same repository and workflow. Renamed, skipped, missing or ambiguous jobs require inspection. Passing historical failure labels on a pinned head still requires checking commands and coverage. See [review format and limits](METHOD.md#review-and-verification).
+
 ## Privacy and development
 
-Reports are standalone files. They make no automatic network requests. Clicking a real run or job link opens GitHub. Reports, JSON and snapshots may contain private paths, job and step labels, IDs and commit SHAs. Keep them out of commits and public issues. The CLI refuses to overwrite files. It has no built-in telemetry and never downloads logs. The optional installer has its own [telemetry controls](https://github.com/vercel-labs/skills#telemetry).
+Reports are standalone files. They make no automatic network requests. Following a run, job or reviewed workflow link opens GitHub. Reports, JSON and snapshots may contain private paths, job and step labels, IDs and commit SHAs. Keep them out of commits and public issues. The CLI refuses to overwrite files. It has no built-in telemetry and never downloads logs. The optional installer has its own [telemetry controls](https://github.com/vercel-labs/skills#telemetry).
 
 ```sh
 python3 -B -m unittest discover -s tests
