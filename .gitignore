@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.ruff_cache/
+.venv/
+.DS_Store
+.agents/
+skills-lock.json
+*.snapshot.json
+reports/
+dist/
