@@ -2,6 +2,8 @@
 """Read-only GitHub Actions comparisons. Python 3.9+, no dependencies."""
 
 import argparse
+import base64
+import hashlib
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 import json
@@ -519,6 +521,28 @@ def render(snap, reports):
     )
 
 
+def write_new(path, content):
+    fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(content)
+
+
+def html_report(payload, language):
+    """Keep all snapshot text in a non-executable JSON data block."""
+    template = Path(__file__).resolve().parents[1] / "assets" / "report.html"
+    data = json.dumps(payload, allow_nan=False, ensure_ascii=True).replace(
+        "<", r"\u003c"
+    )
+    document = template.read_text(encoding="utf-8")
+    script = document.split("<script>", 1)[1].split("</script>", 1)[0]
+    digest = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
+    return (
+        document.replace("__SCRIPT_HASH__", digest)
+        .replace('lang="en"', f'lang="{language}"', 1)
+        .replace("<!--REPORT_DATA-->", data, 1)
+    )
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     g = p.add_mutually_exclusive_group(required=True)
@@ -558,7 +582,21 @@ def main():
     p.add_argument(
         "--json", action="store_true", help="Include full comparisons and timelines"
     )
+    p.add_argument(
+        "--html", type=Path, help="Write an interactive report to a NEW local HTML file"
+    )
+    p.add_argument(
+        "--lang",
+        choices=("en", "zh-CN"),
+        help="Initial language for --html (default en)",
+    )
     a = p.parse_args()
+    if a.lang and not a.html:
+        p.error("--lang requires --html")
+    if a.html and a.html.exists():
+        p.error("Refusing to overwrite a report")
+    if a.html and a.save and a.html.resolve() == a.save.resolve():
+        p.error("Choose separate report and snapshot paths")
     if not a.repo and (a.branch or a.sample is not None or a.save):
         p.error("Branch, sample and save require --repo")
     if a.sample is not None and a.sample < 1:
@@ -584,29 +622,28 @@ def main():
         a.gate or (),
         a.workflow if not a.repo else None,
     )
+    payload = dict(
+        schema=1,
+        repo=snap["repo"],
+        branch=snap["branch"],
+        synthetic=bool(snap.get("synthetic")),
+        fetched=snap.get("fetched"),
+        gates=a.gate or [],
+        workflows=reports,
+    )
+    if a.html:
+        page = html_report(payload, a.lang or "en")
     if a.save:
-        fd = os.open(a.save, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(snap, f, allow_nan=False)
+        write_new(a.save, json.dumps(snap, allow_nan=False))
+    if a.html:
+        write_new(a.html, page)
+        print("Local HTML report:", ascii(str(a.html.resolve())), file=sys.stderr)
     if (a.drop or a.keep) and not a.gate and not a.json:
         print(
             "No summary jobs excluded. Verify dependencies before trusting retained signals."
         )
     if a.json:
-        print(
-            json.dumps(
-                dict(
-                    schema=1,
-                    repo=snap["repo"],
-                    branch=snap["branch"],
-                    synthetic=bool(snap.get("synthetic")),
-                    fetched=snap.get("fetched"),
-                    gates=a.gate or [],
-                    workflows=reports,
-                ),
-                allow_nan=False,
-            )
-        )
+        print(json.dumps(payload, allow_nan=False))
     else:
         render(snap, reports)
 

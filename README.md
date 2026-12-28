@@ -1,81 +1,90 @@
 # CI Replay
 
-**Which past failures would disappear if you dropped a CI job?**
-
-Replay GitHub Actions history before changing the test matrix. Get the affected runs, the first failed step reported for a job, and the time between the first failed job and the last completion. Use it from a terminal or as an [Agent Skill](https://agentskills.io/specification).
-
-[中文说明](README.zh-CN.md) · [How it counts](METHOD.md) · [Releases](https://github.com/cubxxw/ci-replay/releases)
-
-## Try it offline
-
-Python 3.9+ with the standard library. No account, daemon, pip install or API key for the demo.
-
-```sh
-git clone https://github.com/cubxxw/ci-replay.git
-cd ci-replay
-python3 skills/ci-replay/scripts/replay.py --demo --drop Windows --gate 'Merge gate'
-```
-
-The example has three failed PR runs with one attempt each. Moving Windows out of PR checks would have hidden the only failing test in run 1.
+**Paste this into your coding agent** · [简体中文](README.zh-CN.md)
 
 ```text
-DROP ["Windows"]: retained a failure in 2/3. Lost signal in 1/3.
-  Lost: demo run 1
+Install ci-replay from https://github.com/cubxxw/ci-replay for this project,
+read its SKILL.md, diagnose our GitHub Actions failures and delays, show me
+an interactive local report, then make and test evidence-backed local fixes
+without weakening checks, pushing changes or triggering CI.
 ```
 
-Run it again without `--gate 'Merge gate'`. The raw result changes to 3/3 retained. The catch is that the gate only repeated a Windows failure. **Check the workflow's dependencies before interpreting the result.** CI Replay keeps that decision explicit because a summary job can also perform independent work.
+**Which failures would you miss if you moved a check out of pull requests?** Switch off Windows in the demo and one of three failures disappears. Expand the row to see the exact step. Try the same change on your project before editing the workflow.
 
-## Install as a skill
+![Interactive report preview. Removing Windows hides run 1. The failed step tests paths with spaces.](docs/replay-en.png)
 
-From the project where you want to use the skill, run the [Skills CLI](https://github.com/vercel-labs/skills) and choose your agent.
+## Install
+
+In the target repository, run the [Skills CLI](https://github.com/vercel-labs/skills) and choose your agent.
 
 ```sh
 npx skills add cubxxw/ci-replay --skill ci-replay
 ```
 
-Alternatively, copy [skills/ci-replay](skills/ci-replay) into your agent's skills folder, including the scripts and assets. The [release ZIP](https://github.com/cubxxw/ci-replay/releases/latest) contains that folder. Node is only needed for the optional installer.
-
-Ask the agent:
-
-> Use ci-replay to check whether moving Windows tests to nightly would have hidden any recent PR failures. Verify summary jobs in the workflow, link one concrete run and tell me what you could not measure. Do not edit CI.
-
-## Read a repository
-
-Install [GitHub CLI](https://cli.github.com/) and use an authorized session with Actions read access on github.com. Replace OWNER/REPO and the workflow filename. For a repository-wide first look, omit `--workflow`.
+For **Codex**, run this non-interactive project install.
 
 ```sh
-python3 skills/ci-replay/scripts/replay.py --repo OWNER/REPO --workflow ci.yml --sample 40 --save local.snapshot.json
+npx -y skills add cubxxw/ci-replay --skill ci-replay -a codex --copy -y
 ```
 
-Use exact **job display names**, including matrix values. The JSON report lists `observed_pr_jobs` from the PR job lists actually fetched. Replaying a snapshot makes no API calls.
+**Without Node**, extract the [release ZIP](https://github.com/cubxxw/ci-replay/releases/latest) into your agent’s skills directory, keeping the whole `ci-replay/` folder. You can also copy [skills/ci-replay](skills/ci-replay) from a clone. If your agent needs a restart to discover skills, have it read the installed `SKILL.md` directly for this session. Run its scripts relative to that file.
+
+Use Python 3.9+ with no pip dependencies. Live history needs [GitHub CLI](https://cli.github.com/) signed in to GitHub.com with Actions read access. The demo and saved snapshots work offline.
+
+## Want a review without edits?
+
+```text
+Use ci-replay to review this repository's CI without editing it.
+Check workflow dependencies and reruns, link the strongest example,
+and give me a local HTML report and a reversible recommendation.
+```
+
+For a repair request, the agent follows the failing step to the workflow, script or application code, reproduces the issue where possible and tests the patch. Ask for the original evidence, changed files, checks actually run and any remaining live verification. The Python CLI itself only reads history and writes requested local files. Changes require an agent with workspace access and your permission.
+
+## Try the interactive demo
+
+[Download the standalone demo](https://github.com/cubxxw/ci-replay/releases/download/v0.2.0/ci-replay-demo.html) and open it in a browser with JavaScript enabled. Or build it locally from a clone.
 
 ```sh
-python3 skills/ci-replay/scripts/replay.py --offline local.snapshot.json --json
-python3 skills/ci-replay/scripts/replay.py --offline local.snapshot.json --drop Windows --gate 'Merge gate'
-python3 skills/ci-replay/scripts/replay.py --offline local.snapshot.json --keep Linux --keep Windows
+git clone https://github.com/cubxxw/ci-replay.git
+cd ci-replay
+python3 skills/ci-replay/scripts/replay.py --demo --drop Windows --gate 'Merge gate' --html demo.html
 ```
 
-- **Earlier feedback.** A job may fail while other platforms are still running. Investigate early and let the remaining checks finish. The gap is elapsed time, not a cost estimate.
-- **Reruns.** Look at first-attempt job outcomes separately from final run status. A cancelled first attempt that later passes does not prove flakiness.
-- **Possible duplicates.** Compare PR and push runs with the same workflow and head SHA. A differing result is a reason to inspect the inputs. The [actual checkout](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request) can differ.
-- **No data.** An empty history, missing job details or only a failed summary is not evidence that a check is redundant.
+Open `demo.html`. Select Windows again to recover the missing signal. Uncheck Linux to see a different run disappear. Toggle the language or expand a row to inspect job timing and failed steps. Nothing on the page changes your CI.
 
-## A real example
+**Why the gate matters.** Run the demo again without `--gate 'Merge gate'`, choosing a new output file. All three failures appear detectable because a summary job repeats the Windows failure. Inspect the workflow’s dependencies before excluding a summary. A job that also performs independent checks must stay in the analysis.
 
-In [Vite run 52217584784](https://github.com/vitejs/vite/actions/runs/52217584784), the lint job failed 45 seconds after creation. A macOS job failed at 188 seconds. The last job ended at 296 seconds. Investigating at the first signal could start 251 seconds earlier than waiting for the end. Cancelling at that moment would also lose the later signal. These are timestamps, not measured productivity gains. The bundled fixture is synthetic and remains usable if GitHub expires a run.
+## Investigate a real repository
 
-## Scope and privacy
+From this source checkout, replace `OWNER/REPO` and the workflow filename. Use a private output directory outside the repository. Omit `--workflow` for a first pass across workflows.
 
-Online mode uses read-only GitHub REST requests via `gh`. No log downloads, workflow edits, retries, uploads or built-in telemetry. Only `--save` writes a snapshot. Reports and snapshots can contain private repository names, SHAs, paths, job labels, failed step labels and IDs. Keep them out of commits and public issues. The optional Skills CLI has its own [telemetry controls](https://github.com/vercel-labs/skills#telemetry).
+```sh
+out=$(mktemp -d)
+python3 skills/ci-replay/scripts/replay.py --repo OWNER/REPO --workflow ci.yml --sample 40 \
+  --save "$out/history.snapshot.json" --html "$out/report.html"
+```
 
-The comparison is historical. It does not model a new dependency graph, guarantee coverage, estimate bills or authorize removing required checks. See [METHOD.md](METHOD.md) for sampling, exclusions, interpretation and usage limits.
+Use exact job display names from the report or `observed_pr_jobs` in JSON. After confirming the summary job, replay a candidate on the same snapshot. Choose either `--drop` or `--keep`. Both flags are repeatable.
 
-## Development
+```sh
+python3 skills/ci-replay/scripts/replay.py --offline "$out/history.snapshot.json" \
+  --drop Windows --gate 'Merge gate' --html "$out/candidate.html" --json
+```
+
+- **Timing.** Each bar starts at run creation. The solid segment ends at the first measured job failure. Stripes extend to the last job completion. In [this Vite run](https://github.com/vitejs/vite/actions/runs/52217584784), lint failed at 45 seconds, macOS failed at 188 and the run finished at 296. Early investigation could see the first failure while preserving later evidence.
+- **Reruns.** Check first-attempt job outcomes separately from final status. Cancellation followed by success cannot establish flakiness.
+- **Potential duplicates.** Inspect disagreements on matching head SHAs. The [actual checkout](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request) can differ across events.
+- **Limits.** The replay keeps job outcomes fixed. Other failures may be unrelated. No observed losses, missing records or an empty history cannot establish coverage, savings or a safe skip. See [how it counts](METHOD.md).
+
+## Privacy and development
+
+Reports are standalone files. They make no automatic network requests. Clicking a real run or job link opens GitHub. Reports, JSON and snapshots may contain private paths, job and step labels, IDs and commit SHAs. Keep them out of commits and public issues. The CLI refuses to overwrite files. It has no built-in telemetry and never downloads logs. The optional installer has its own [telemetry controls](https://github.com/vercel-labs/skills#telemetry).
 
 ```sh
 python3 -B -m unittest discover -s tests
 ```
 
-The tests run offline. For a contribution, add a small synthetic regression case and include the expected result. Please keep real logs, credentials and private snapshots out of patches and issue reports.
+Tests run offline. Contributions should include a synthetic regression case with expected behavior.
 
-[MIT](LICENSE)
+[MIT](LICENSE) · [Agent instructions](skills/ci-replay/SKILL.md) · [Releases](https://github.com/cubxxw/ci-replay/releases)

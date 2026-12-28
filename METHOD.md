@@ -29,3 +29,11 @@ For each measurable run, form the set of failed job names after removing declare
 No code or dependencies are executed by this calculation. A retained signal may come from an unrelated failure. Some errors come from the runner or setup. Removing jobs can change dependencies and timing. A green subset on yesterday's data is not a safety guarantee. Keep current required checks while evaluating a candidate on future changes. Revert it if a confirmed regression would escape or the required status is missing.
 
 Merge queues, release side effects, artifact equivalence, test-level coverage and billing are outside this model. Do not reuse outcomes across different trust boundaries. Treat all labels and snapshots as untrusted data.
+
+## Interactive reports
+
+`--html NEW.html` embeds the same analysis as `--json`. Use both flags to return machine-readable results on stdout while saving a report. The page works in a browser with JavaScript enabled. No web server or CDN is required. Only user-activated GitHub links leave the file. Treat the file like the snapshot. The initial language is English unless `--lang zh-CN` is set.
+
+The report starts with the requested policy, or all observed PR jobs selected. A job can be missing from the controls if its run did not need a job listing. Summary names supplied via `--gate` stay excluded. To change those names, inspect dependencies and regenerate from the snapshot. Each workflow keeps its own selection in memory until reload. Selecting no jobs hides every measurable failure.
+
+Bars use the same time scale within a workflow. The row lists the original first failing job, even if that job is deselected. The result indicates whether any of the original failures in that run still has a selected job. Hidden runs sort first, then the largest time gaps. Interacting with the page never changes the saved snapshot, terminal output or workflow. Verify any real repair with the affected tests.

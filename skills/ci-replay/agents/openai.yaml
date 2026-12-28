@@ -1,4 +1,4 @@
 interface:
   display_name: "CI Replay"
-  short_description: "Test proposed CI cuts against past failures"
-  default_prompt: "Use $ci-replay to find a historical counterexample before narrowing this repository's CI checks."
+  short_description: "Diagnose CI failures and visualize proposed changes"
+  default_prompt: "Use $ci-replay to investigate this repository’s CI and create a local visual report with the strongest evidence and next steps."
