@@ -368,8 +368,8 @@ function verification(z) {
     node(
       "p",
       t(
-        "Only historical failure labels are compared. One run cannot prove equal coverage or lasting speed gains.",
-        "仅核对历史失败任务与步骤的名称和结果。单次运行无法证明覆盖等价或长期提速。",
+        "Only recorded independent failures on first-attempt PRs are compared. Missing step details or unknown name uniqueness require review. One run cannot prove equal coverage or lasting speed gains.",
+        "仅核对未重跑的 PR 中有记录的独立失败项。缺少步骤或无法确认名称唯一时，需要人工核对。单次运行无法证明覆盖等价或长期提速。",
       ),
       "hint",
     ),

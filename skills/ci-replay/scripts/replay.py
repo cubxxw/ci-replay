@@ -207,17 +207,22 @@ def read_jobs(repo, rid, passed=False):
     for page in parts:
         for j in page["jobs"]:
             record = fields(j, JOB)
+            steps = j.get("steps", []) if passed or j["conclusion"] == "failure" else []
+            counts = Counter(step["name"] for step in steps)
             if j["conclusion"] == "failure":
                 record["failed_steps"] = [
-                    fields(step, ("number", "name", "completed_at"))
-                    for step in j.get("steps", [])
+                    dict(
+                        fields(step, ("number", "name", "completed_at")),
+                        unique_name=counts[step["name"]] == 1,
+                    )
+                    for step in steps
                     if step.get("conclusion") == "failure"
                 ]
             if passed:
                 record["passed_steps"] = [
                     step["name"]
-                    for step in j.get("steps", [])
-                    if step.get("conclusion") == "success"
+                    for step in steps
+                    if step.get("conclusion") == "success" and counts[step["name"]] == 1
                 ]
             rows.append(record)
     if len(rows) != parts[0]["total_count"]:
@@ -817,7 +822,7 @@ def main():
     )
     if a.verify:
         later = json.loads(a.verify.read_text(encoding="utf-8"))
-        verify(snap, later, reports, a.expect_sha, stamp, jobs, review)
+        verify(snap, later, reports, a.expect_sha, stamp, jobs, review, a.gate or ())
     payload = dict(
         schema=1,
         repo=snap["repo"],

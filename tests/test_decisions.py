@@ -115,6 +115,9 @@ class Decisions(unittest.TestCase):
 
     def followup(self):
         self.snap["runs"] = [self.one]
+        for j in self.one["jobs"]:
+            for step in j.get("failed_steps", []):
+                step["unique_name"] = True
         new = deepcopy(self.snap)
         run = new["runs"][0]
         run.update(
@@ -193,6 +196,52 @@ class Decisions(unittest.TestCase):
         failed = self.one["jobs"][1]["failed_steps"]
         failed.append(dict(failed[0], number=999))
         self.assertFalse(self.compare(new)["confirmed"])
+
+    def test_baseline_sibling_cannot_take_credit_for_a_removed_job(self):
+        new = self.followup()
+        original = self.one["jobs"][1]
+        sibling = dict(original, id=951, conclusion="success", failed_steps=[])
+        self.one["jobs"].append(sibling)
+        for outcome in ("success", "skipped"):
+            sibling["conclusion"] = outcome
+            self.assertFalse(self.compare(new)["confirmed"])
+
+    def test_incomplete_timing_keeps_a_failure_in_scope(self):
+        new = self.followup()
+        original = self.one["jobs"][1]
+        self.one["jobs"].append(
+            dict(original, id=962, name="Coverage", completed_at=None)
+        )
+        v = self.compare(new)
+        self.assertEqual(
+            [(c["name"], c["status"]) for c in v["checks"]],
+            [("Coverage", "missing"), ("Windows", "success")],
+        )
+        self.assertFalse(v["confirmed"])
+
+    def test_old_or_missing_step_metadata_requires_review(self):
+        new = self.followup()
+        steps = self.one["jobs"][1]["failed_steps"]
+        steps[0].pop("unique_name")
+        self.assertFalse(self.compare(new)["confirmed"])
+        steps.clear()
+        self.assertFalse(self.compare(new)["confirmed"])
+
+    def test_step_names_count_skipped_and_successful_siblings_at_capture(self):
+        new = self.followup()
+        job = self.one["jobs"][1]
+        step = job["failed_steps"][0]
+        same = dict(name=step["name"], conclusion="skipped", number=4)
+        raw = dict(job, steps=[dict(step, conclusion="failure"), same])
+        with patch("replay.api", return_value=[dict(jobs=[raw], total_count=1)]):
+            self.one["jobs"][1] = r.read_jobs(self.snap["repo"], 1)[0]
+        self.assertFalse(self.compare(new)["confirmed"])
+        raw["steps"][0]["conclusion"] = "success"
+        raw["conclusion"] = "success"
+        with patch("replay.api", return_value=[dict(jobs=[raw], total_count=1)]):
+            self.assertEqual(
+                r.read_jobs(self.snap["repo"], 1, passed=True)[0]["passed_steps"], []
+            )
 
     def test_offline_full_cycle_is_local(self):
         with tempfile.TemporaryDirectory() as d:

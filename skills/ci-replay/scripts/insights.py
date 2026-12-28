@@ -141,7 +141,7 @@ def profile(report, runs, review, stamp):
     }
 
 
-def verify(baseline, later, reports, expected, stamp, jobs, review=None):
+def verify(baseline, later, reports, expected, stamp, jobs, review=None, gates=()):
     """Check one subsequent, completed PR run. Never pool it into the sample."""
     if (
         later.get("schema") != 1
@@ -200,12 +200,32 @@ def verify(baseline, later, reports, expected, stamp, jobs, review=None):
             raise ValueError("Expected a list of successful step names")
     z = reports[key]
     # A green workflow alone says nothing about a missing, skipped or renamed check.
-    targets = defaultdict(Counter)
+    # A job may lack timestamps and still need verification. Check uniqueness
+    # against every sibling, including successful and skipped siblings.
+    source_ids = {t["run"] for t in z["timelines"]} | set(z["missing"])
+    excluded = set(review["gates"] if review else gates)
+    targets = defaultdict(set)
+    ambiguous = defaultdict(set)
+    incomplete = set()
     required = Counter()
-    for t in z["timelines"]:
-        required |= Counter(j["name"] for j in t["failures"])
-        for j in t["failures"]:
-            targets[j["name"]] |= Counter(s["name"] for s in j["failed_steps"])
+    for original in baseline["runs"]:
+        if original["id"] not in source_ids:
+            continue
+        siblings = jobs(original)
+        counts = Counter(j["name"] for j in siblings)
+        for j in siblings:
+            name = j["name"]
+            if j["conclusion"] != "failure" or name in excluded:
+                continue
+            required[name] = max(required[name], counts[name])
+            steps = j.get("failed_steps", [])
+            targets[name].update(s["name"] for s in steps)
+            if not steps:
+                incomplete.add(name)
+            duplicates = Counter(s["name"] for s in steps)
+            for step in steps:
+                if step.get("unique_name") is not True or duplicates[step["name"]] > 1:
+                    ambiguous[name].add(step["name"])
     checks = []
     for name, steps in sorted(targets.items()):
         found = [j for j in rows if j["name"] == name]
@@ -221,12 +241,12 @@ def verify(baseline, later, reports, expected, stamp, jobs, review=None):
         unseen = []
         for step in sorted(steps):
             if (
-                steps[step] != 1
+                step in ambiguous[name]
                 or not all(j.get("passed_steps", []).count(step) == 1 for j in found)
                 or not found
             ):
                 unseen.append(step)
-        if status == "success" and unseen:
+        if status == "success" and (unseen or name in incomplete):
             status = "unconfirmed"
         after = None
         if status == "success" and review:
