@@ -1,6 +1,6 @@
 # CI Replay
 
-[打开中文演示](https://cubxxw.github.io/ci-replay/zh.html) · [English](README.md) · [统计方法](METHOD.md)
+[打开中文演示](https://cubxxw.github.io/ci-replay/zh.html) · [在项目里使用](#在自己的项目里试试) · [English](README.md) · [统计方法](METHOD.md)
 
 **把 Windows 测试挪到夜里，哪个 PR 的问题会漏掉？**
 

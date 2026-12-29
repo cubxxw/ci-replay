@@ -8,7 +8,18 @@
       content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-qPwGEokjjPRE2Os8mTLHegUDrqlUCfFVeNymKJyc8o4='; base-uri 'none'; form-action 'none'"
     />
     <meta name="referrer" content="no-referrer" />
-    <title>CI Replay</title>
+    <title>少跑 Windows 测试会漏掉什么？ · CI Replay</title>
+    <meta name="description" content="用三次模拟的 GitHub Actions 失败记录试一试。勾选或取消 Windows 和 Linux，看看哪次 PR 会漏报，再展开查看失败步骤。" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="少跑 Windows 测试会漏掉什么？ · CI Replay" />
+    <meta property="og:description" content="用三次模拟的 GitHub Actions 失败记录试一试。勾选或取消 Windows 和 Linux，看看哪次 PR 会漏报，再展开查看失败步骤。" />
+    <meta property="og:url" content="https://cubxxw.github.io/ci-replay/zh.html" />
+    <meta property="og:image" content="https://cubxxw.github.io/ci-replay/replay-zh.png" />
+    <meta property="og:image:alt" content="只保留 Linux，三次模拟失败中有一次会漏报。" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <style>
+      html[lang="en"] .demo-zh, html[lang="zh-CN"] .demo-en { display: none; }
+    </style>
     <style>
       :root {
         --ink: #162d3b;
@@ -749,7 +760,12 @@
               /></svg></span
           >CI Replay
         </div>
-        <span id="scope" class="sep" style="flex-grow: 1"></span><a href="https://github.com/cubxxw/ci-replay/blob/main/README.zh-CN.md" rel="noreferrer" target="_blank">GitHub ↗</a><button id="lang"></button>
+        <span id="scope" class="sep" style="flex-grow: 1"></span>
+        <a class="demo-en" href="https://github.com/cubxxw/ci-replay#try-it-on-your-project"
+           rel="noreferrer" target="_blank" aria-label="Get started on GitHub">Get started ↗</a>
+        <a class="demo-zh" href="https://github.com/cubxxw/ci-replay/blob/main/README.zh-CN.md#在自己的项目里试试"
+           rel="noreferrer" target="_blank" aria-label="使用指南，前往 GitHub">使用指南 ↗</a>
+        <button id="lang"></button>
       </div>
     </header>
     <main class="wrap">

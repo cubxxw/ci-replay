@@ -1,6 +1,6 @@
 # CI Replay
 
-[Try the interactive demo](https://cubxxw.github.io/ci-replay/) · [简体中文](README.zh-CN.md) · [How it works](METHOD.md)
+[Try the interactive demo](https://cubxxw.github.io/ci-replay/) · [Get started](#try-it-on-your-project) · [简体中文](README.zh-CN.md) · [How it works](METHOD.md)
 
 **If you moved Windows tests to a nightly build, which pull request would slip through?**
 
