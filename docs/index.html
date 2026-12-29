@@ -8,7 +8,18 @@
       content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-qPwGEokjjPRE2Os8mTLHegUDrqlUCfFVeNymKJyc8o4='; base-uri 'none'; form-action 'none'"
     />
     <meta name="referrer" content="no-referrer" />
-    <title>CI Replay</title>
+    <title>Which failures would you miss without Windows? · CI Replay</title>
+    <meta name="description" content="Try a GitHub Actions replay. Toggle Windows and Linux to see which of three sample PR failures disappears, then open the exact step that failed." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Which failures would you miss without Windows? · CI Replay" />
+    <meta property="og:description" content="Try a GitHub Actions replay. Toggle Windows and Linux to see which of three sample PR failures disappears, then open the exact step that failed." />
+    <meta property="og:url" content="https://cubxxw.github.io/ci-replay/" />
+    <meta property="og:image" content="https://cubxxw.github.io/ci-replay/replay-en.png" />
+    <meta property="og:image:alt" content="Only Linux is selected. One of three sample failures is hidden." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <style>
+      html[lang="en"] .demo-zh, html[lang="zh-CN"] .demo-en { display: none; }
+    </style>
     <style>
       :root {
         --ink: #162d3b;
@@ -749,7 +760,12 @@
               /></svg></span
           >CI Replay
         </div>
-        <span id="scope" class="sep" style="flex-grow: 1"></span><a href="https://github.com/cubxxw/ci-replay#readme" rel="noreferrer" target="_blank">GitHub ↗</a><button id="lang"></button>
+        <span id="scope" class="sep" style="flex-grow: 1"></span>
+        <a class="demo-en" href="https://github.com/cubxxw/ci-replay#try-it-on-your-project"
+           rel="noreferrer" target="_blank" aria-label="Get started on GitHub">Get started ↗</a>
+        <a class="demo-zh" href="https://github.com/cubxxw/ci-replay/blob/main/README.zh-CN.md#在自己的项目里试试"
+           rel="noreferrer" target="_blank" aria-label="使用指南，前往 GitHub">使用指南 ↗</a>
+        <button id="lang"></button>
       </div>
     </header>
     <main class="wrap">

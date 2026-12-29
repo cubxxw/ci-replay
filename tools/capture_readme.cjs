@@ -21,6 +21,16 @@ async function capture(browser, name, locale) {
     if (!request.url().startsWith('file:')) errors.push(request.url())
   })
   await page.goto(pathToFileURL(path.resolve(__dirname, '../docs', name)).href)
+  async function checkGuide(lang) {
+    const link = page.locator('header a:visible')
+    assert.equal(await link.count(), 1)
+    const href = await link.getAttribute('href')
+    const target = lang === 'zh'
+      ? '/blob/main/README.zh-CN.md#在自己的项目里试试'
+      : '#try-it-on-your-project'
+    assert.equal(href, 'https://github.com/cubxxw/ci-replay' + target)
+  }
+  await checkGuide(locale)
   const missing = () => page.locator('#rows details.lost').evaluateAll(
     rows => rows.map(row => row.dataset.run).sort())
   const job = name => page.locator('#jobs label').filter({ hasText: name })
@@ -41,12 +51,14 @@ async function capture(browser, name, locale) {
   await job('Windows').click()
   assert.deepEqual(await missing(), ['1', '2', '3'])
   await page.locator('#lang').click()
+  await checkGuide(locale === 'zh' ? 'en' : 'zh')
   assert.deepEqual(await missing(), ['1', '2', '3'])
   await page.locator('#reset').click()
   assert.deepEqual(await missing(), [])
   await page.reload()
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 844 })
+    await checkGuide(locale)
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
     await job('Windows').click()
     assert.deepEqual(await missing(), [])

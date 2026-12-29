@@ -2,7 +2,7 @@
 
 GitHub Pages publishes `main/docs`. Only put the bundled synthetic example and its screenshots there. Keep repository snapshots and real reports outside the checkout.
 
-Run from the repository root. The Python builder runs the same offline CLI as the README, checks the fixture identity and adds a link back to GitHub. The offline suite checks both published pages against fresh output.
+Run from the repository root. The Python builder runs the same offline CLI as the README, checks the fixture identity and adds localized link previews and a guide link. When renaming a getting-started heading, update the anchors in both the README and the demo. The offline suite checks both published pages against fresh output.
 
 ```sh
 python3 -B tools/build_demo.py
