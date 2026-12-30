@@ -20,6 +20,13 @@ class DemoTest(unittest.TestCase):
                 self.assertIn('property="og:description"', page)
                 self.assertNotIn('<title>CI Replay</title>', page)
 
+    def test_readmes_show_the_one_sided_failure_example(self):
+        for guide, lang in (("README.md", "en"), ("README.zh-CN.md", "zh")):
+            with self.subTest(guide=guide):
+                image = f"docs/pair-{lang}.png"
+                self.assertIn(f"]({image})", (ROOT / guide).read_text(encoding="utf-8"))
+                self.assertTrue((ROOT / image).read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
+
     def test_guide_links_reach_the_install_section(self):
         for readme, heading in [
             ("README.md", "Try it on your project"),

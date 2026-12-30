@@ -90,8 +90,19 @@ python3 skills/ci-replay/scripts/replay.py --offline "$out/history.snapshot.json
 
 - **看时间线。** 实色段从创建运行到首个失败任务结束，斜纹段延伸至最后一个任务结束。[Vite 的一次运行](https://github.com/vitejs/vite/actions/runs/52217584784)在第 45 秒就发现了 lint 失败，macOS 到第 188 秒才报错。可以提前排查，同时保留后续检查。
 - **看重跑。** 第一次被取消、后来通过，不能证明测试不稳定。
-- **看重复执行。** 即使提交标识相同，PR 和推送也可能[检出不同版本](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request)，先看两边结果是否有差异。
+- **看重复执行。** 假设 PR 的 Windows 测试失败，推送时只跑了 Linux。两边 Linux 都通过，同名任务的差异就是 0。展开「PR 与推送」，先看「仅 PR 有记录」和「仅推送有记录」。即使提交标识相同，实际也可能[检出不同版本](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request)。
 - **看证据边界。** 回放假定其他任务结果不变，留下的报错可能来自另一处问题。没有观察到漏报，不能证明删减安全。时间间隔也不能直接换算成节省的费用。[统计口径](METHOD.md)
+
+<details>
+<summary>为什么差异是 0，Windows 的失败却还在？</summary>
+
+这张图来自演示数据的一个变体。我们只移除了第 4 次推送运行中的 Windows 任务。Linux 在两边都通过，Windows 只在 PR 上运行并失败。停掉 PR 触发就会漏报。
+
+![第 1 次 PR 运行和第 4 次推送运行只有 Linux 可以比较。Windows 仅在 PR 上失败，Merge gate 是已排除的汇总任务。](docs/pair-zh.png)
+
+排除汇总任务前，先看依赖、执行条件和步骤。排除规则按完整名称同时作用于 PR 和推送。推送侧的同名任务如果执行了测试，就要保留。只有汇总任务失败的运行仍会列在 `gate_only` 中。
+
+</details>
 
 ## 复验修复后的 PR
 

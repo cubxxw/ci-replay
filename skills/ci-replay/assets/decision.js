@@ -6,6 +6,7 @@ function statusLabel(value) {
     cancelled: "取消",
     skipped: "跳过",
     unfinished: "未结束",
+    unknown: "未知",
     timed_out: "超时",
     neutral: "中立",
     action_required: "需要操作",

@@ -35,6 +35,59 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(z["discordant_jobs"], 1)
         self.assertEqual(z["pairs"][0]["differences"][0]["name"], "Windows")
 
+    def test_missing_windows_is_not_agreement(self):
+        push = self.s["runs"][3]
+        push["jobs"] = push["jobs"][:1]
+        report = self.report(gates=["Merge gate"])
+        pair, = report["pairs"]
+        self.assertEqual((pair["compared"], pair["differences"]), (1, []))
+        self.assertEqual(report["incomplete_pairs"], 1)
+        self.assertEqual(report["sole_failure_runs"]["Windows"], [1])
+        self.assertEqual(pair["uncompared"], [
+            dict(name="Windows", reason="pr_only", pr_result="failure", push_result=None)
+        ])
+        self.assertEqual(pair["excluded_gates"], [
+            dict(name="Merge gate", pr_result="failure", push_result=None)
+        ])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            r.render(self.s, {"workflow": report})
+        self.assertIn('PR only: "Windows"', out.getvalue())
+        self.assertIn("demo run 4", out.getvalue())
+
+    def test_one_sided_gate_does_not_mask_gate_only_failure(self):
+        self.s["runs"][3]["jobs"].pop()
+        self.one["jobs"][1]["conclusion"] = "success"
+        z = self.report(gates=["Merge gate"])
+        self.assertEqual(z["incomplete_pairs"], 0)
+        self.assertEqual(z["gate_only"], [1])
+        self.assertEqual(z["pairs"][0]["excluded_gates"][0]["name"], "Merge gate")
+        self.assertEqual(self.report()["pairs"][0]["uncompared"][0]["reason"], "pr_only")
+
+    def test_noncomparable_results_are_not_missing_jobs(self):
+        push = self.s["runs"][3]
+        linux, windows, gate = push["jobs"]
+        windows["conclusion"] = "skipped"
+        push["jobs"].append(dict(linux, id=991))
+        push["jobs"].append(dict(linux, id=992, name="Deploy check"))
+        z = self.report(gates=["Merge gate"])
+        pair, = z["pairs"]
+        self.assertEqual((z["comparable_pairs"], z["incomplete_pairs"]), (0, 1))
+        self.assertEqual([(x["name"], x["reason"], x["push_result"])
+                          for x in pair["uncompared"]], [
+            ("Deploy check", "push_only", "success"),
+            ("Linux", "ambiguous", "ambiguous"),
+            ("Windows", "outcome", "skipped"),
+        ])
+
+    def test_missing_job_list_is_unknown(self):
+        del self.s["runs"][3]["jobs"]
+        z = self.report()
+        pair, = z["pairs"]
+        self.assertEqual(pair["missing_job_lists"], ["push"])
+        self.assertEqual((pair["uncompared"], pair["compared"]), ([], 0))
+        self.assertEqual(z["incomplete_pairs"], 1)
+
     def test_selection_symmetry(self):
         w = self.report(keep=["Linux"], gates=["Merge gate"])["what_if"]
         self.assertEqual((w["retained"], w["lost_runs"]), (2, [1]))
