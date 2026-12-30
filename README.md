@@ -90,8 +90,19 @@ python3 skills/ci-replay/scripts/replay.py --offline "$out/history.snapshot.json
 
 - **Timing.** Each bar starts at run creation. The solid segment ends at the first measured job failure. Stripes extend to the last job completion. In [this Vite run](https://github.com/vitejs/vite/actions/runs/52217584784), lint failed at 45 seconds, macOS failed at 188 and the run finished at 296. Early investigation could see the first failure while preserving later evidence.
 - **Reruns.** Check first-attempt job outcomes separately from final status. Cancellation followed by success cannot establish flakiness.
-- **Potential duplicates.** Inspect disagreements on matching head SHAs. The [actual checkout](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request) can differ across events.
+- **PR vs push.** Imagine Windows fails on the PR but never runs on push. If Linux passes on both, the one shared job agrees. Open **PR vs push** and check **PR only** and **Push only** before counting mismatches. The [actual checkout](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request) can differ across events.
 - **Limits.** The replay keeps job outcomes fixed. Other failures may be unrelated. No observed losses, missing records or an empty history cannot establish coverage, savings or a safe skip. See [how it counts](METHOD.md).
+
+<details>
+<summary>How can zero mismatches hide a Windows failure?</summary>
+
+In this version of the synthetic example, we removed only the Windows job from push run #4. Linux passed on both runs. Windows failed on the PR, so dropping the PR trigger would lose that signal.
+
+![PR run 1 vs push run 4. Linux agrees. Only the PR recorded a Windows failure. Merge gate is a declared summary.](docs/pair-en.png)
+
+Before excluding a summary, inspect its dependencies, conditions and steps. The exact name applies to both events. If the push job with that name runs a real test, keep it. A run where only the summary fails still appears in `gate_only`.
+
+</details>
 
 ## Verify a later PR
 

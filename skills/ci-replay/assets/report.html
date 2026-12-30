@@ -408,6 +408,11 @@
       .evidence p {
         margin: 7px 0 0;
       }
+      .evidence .uncompared {
+        border-left: 3px solid #b7680b;
+        background: #fff7e8;
+        padding: 6px 10px;
+      }
       footer {
         padding: 0 1px 28px;
       }
@@ -965,41 +970,61 @@
             block.append(p);
           }
         }
-        const pairs = disclosure(
-          t("PR vs push", "PR 与推送") +
-            " · " +
-            (z.comparable_pairs
-              ? t(
-                  noun(z.comparable_pairs, "comparable pair") +
-                    ", " +
-                    noun(z.discordant_pairs, "mismatch", "mismatches"),
-                  z.discordant_pairs + "/" + z.comparable_pairs + " 组可比记录存在差异",
-                )
-              : t("No comparable pairs", "没有可比记录")),
+        const pairSummary = [];
+        if (z.incomplete_pairs)
+          pairSummary.push(
+            t(
+              noun(z.incomplete_pairs, "pair") + " with gaps",
+              z.incomplete_pairs + " 组未完整比较",
+            ),
+          );
+        pairSummary.push(
+          z.comparable_pairs
+            ? t(
+                "Pairs with mismatches " + z.discordant_pairs + "/" + z.comparable_pairs,
+                "可比组中有差异的占 " + z.discordant_pairs + "/" + z.comparable_pairs,
+              )
+            : t("No comparable jobs", "没有可比任务"),
         );
+        const pairs = disclosure(t("PR vs push", "PR 与推送") + " · " + pairSummary.join(" · "));
         pairs.append(
           node(
             "p",
             t(
-              "Same head SHA. Verify actual checkouts and environments before reusing a result.",
-              "提交标识相同，实际检出版本和环境仍需核对。",
+              "Only unique names with pass or fail results on both sides are compared. Check missing jobs, actual checkouts and environments before reusing results.",
+              "只比较两边都出现、名称唯一且结果为通过或失败的任务。复用结果前，请核对缺失的任务、实际检出版本和环境。",
             ),
           ),
         );
-        if (!z.comparable_pairs)
-          pairs.append(node("p", t("No comparable jobs in this sample.", "样本中没有可比任务。")));
+        const reasons = {
+          pr_only: t("PR only", "仅 PR 有记录"),
+          push_only: t("Push only", "仅推送有记录"),
+          ambiguous: t("Duplicate name", "任务重名"),
+          outcome: t("Other outcome", "状态不可比"),
+        };
         for (const pair of z.pairs) {
-          for (const d of pair.differences) {
-            const p = node("p");
-            p.append(
-              d.name + "  ·  ",
-              link(pair.pr),
-              " " + statusLabel(d.pr_result) + " / ",
-              link(pair.push),
-              " " + statusLabel(d.push_result),
-            );
-            pairs.append(p);
+          const line = node("p");
+          line.append(t("PR run ", "PR 运行 "), link(pair.pr), t(" vs push run ", " 与推送运行 "), link(pair.push));
+          pairs.append(line);
+          if (pair.missing_job_lists.length) {
+            const sides = pair.missing_job_lists.map((s) => s === "pr" ? "PR" : t("push", "推送"));
+            line.append(" · " + t("Job list unavailable for ", "缺少任务列表 · ") + sides.join(" / "));
+            continue;
           }
+          line.append(" · " + t(noun(pair.compared, "job") + " compared", "已比较 " + pair.compared + " 项"));
+          function showJob(job, reason, cls) {
+            const pr = job.pr_result === null ? t("absent", "无记录") : statusLabel(job.pr_result);
+            const push = job.push_result === null ? t("absent", "无记录") : statusLabel(job.push_result);
+            const row = node("p", null, cls);
+            row.append(
+              node("strong", job.name),
+              " · " + reason + " · PR " + pr + t(" / push ", " / 推送 ") + push,
+            );
+            pairs.append(row);
+          }
+          for (const job of pair.uncompared) showJob(job, reasons[job.reason], "uncompared");
+          for (const job of pair.differences) showJob(job, t("Mismatch", "结果不同"));
+          for (const job of pair.excluded_gates) showJob(job, t("Excluded summary", "已排除的汇总任务"));
         }
       }
       function runRow(row, lost, scale, open) {

@@ -294,36 +294,56 @@ def timeline(r, gates=()):
 
 
 def matched(a, b, gates=()):
-    def index(r):
-        names = Counter(j["name"] for j in jobs(r))
-        return {
-            j["name"]: j
-            for j in jobs(r)
-            if j["name"] not in gates
-            and names[j["name"]] == 1
-            and j["conclusion"] in ("success", "failure")
-        }
+    """Partition observed names before comparing results. Absent is not skipped."""
 
-    left, right = index(a), index(b)
-    names = sorted(left.keys() & right.keys())
-    diffs = [
-        dict(
-            name=n,
-            pr_job=left[n]["id"],
-            push_job=right[n]["id"],
-            pr_result=left[n]["conclusion"],
-            push_result=right[n]["conclusion"],
-        )
-        for n in names
-        if left[n]["conclusion"] != right[n]["conclusion"]
-    ]
-    return dict(
+    def index(run):
+        groups = defaultdict(list)
+        for job in jobs(run):
+            groups[job["name"]].append(job)
+        return groups
+
+    def outcome(rows):
+        if not rows:
+            return None
+        if len(rows) > 1:
+            return "ambiguous"
+        value = rows[0]["conclusion"]
+        return value if isinstance(value, str) and value else "unknown"
+
+    missing = [side for side, run in (("pr", a), ("push", b)) if "jobs" not in run]
+    result = dict(
         pr=a["id"],
         push=b["id"],
         sha=a["head_sha"],
-        compared=len(names),
-        differences=diffs,
+        compared=0,
+        differences=[],
+        uncompared=[],
+        excluded_gates=[],
+        missing_job_lists=missing,
     )
+    if missing:
+        return result
+
+    left, right = index(a), index(b)
+    for name in sorted(left.keys() | right.keys()):
+        pr, push = left.get(name), right.get(name)
+        x, y = outcome(pr), outcome(push)
+        row = dict(name=name, pr_result=x, push_result=y)
+        if name in gates:
+            result["excluded_gates"].append(row)
+        elif "ambiguous" in (x, y):
+            result["uncompared"].append(dict(row, reason="ambiguous"))
+        elif not pr or not push:
+            result["uncompared"].append(dict(row, reason="pr_only" if pr else "push_only"))
+        elif any(value not in ("success", "failure") for value in (x, y)):
+            result["uncompared"].append(dict(row, reason="outcome"))
+        else:
+            result["compared"] += 1
+            if x != y:
+                result["differences"].append(
+                    dict(row, pr_job=pr[0]["id"], push_job=push[0]["id"])
+                )
+    return result
 
 
 def retry_record(r, gates):
@@ -407,6 +427,9 @@ def summary(runs, keep=(), drop=(), gates=()):
         },
         paired=len(links),
         comparable_pairs=sum(bool(c["compared"]) for c in checked),
+        incomplete_pairs=sum(
+            bool(c["uncompared"] or c["missing_job_lists"]) for c in checked
+        ),
         discordant_pairs=sum(bool(c["differences"]) for c in checked),
         compared_jobs=sum(c["compared"] for c in checked),
         discordant_jobs=sum(len(c["differences"]) for c in checked),
@@ -576,8 +599,28 @@ def render(snap, reports):
         if z["paired"]:
             print(
                 f"Same-head pairs: {z['paired']}. With comparable jobs: {z['comparable_pairs']}. "
+                f"With comparison gaps: {z['incomplete_pairs']}. "
                 f"With disagreement: {z['discordant_pairs']}."
             )
+            labels = {
+                "pr_only": "PR only",
+                "push_only": "Push only",
+                "ambiguous": "Duplicate name",
+                "outcome": "Other outcome",
+            }
+            for c in z["pairs"]:
+                if not (c["uncompared"] or c["missing_job_lists"] or c["excluded_gates"]):
+                    continue
+                print("PR", evidence(c["pr"]), "vs push", evidence(c["push"]))
+                for side in c["missing_job_lists"]:
+                    print("  Job list unavailable:", side)
+                for job in c["uncompared"] + c["excluded_gates"]:
+                    label = labels.get(job.get("reason"), "Excluded summary")
+                    print(
+                        f"  {label}:", json.dumps(job["name"]),
+                        json.dumps(job["pr_result"] or "absent"), "vs",
+                        json.dumps(job["push_result"] or "absent"),
+                    )
             for c in z["pairs"]:
                 if c["differences"]:
                     print(

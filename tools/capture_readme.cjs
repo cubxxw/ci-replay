@@ -1,6 +1,7 @@
 // Optional maintainer tool. Both screenshots are crops of the actual offline demo.
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
+const { execFileSync } = require('node:child_process')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
 const { chromium } = require('playwright')
@@ -8,6 +9,39 @@ const { chromium } = require('playwright')
 const output = process.argv[2]
 if (!output) throw Error('Specify a preview directory')
 fs.mkdirSync(output, { recursive: true })
+
+// Keep the PR failure, remove just the push-side Windows job in a private copy.
+async function capturePair(page, locale) {
+  const skill = path.resolve(__dirname, '../skills/ci-replay')
+  const data = JSON.parse(fs.readFileSync(path.join(skill, 'assets/demo.json'), 'utf8'))
+  assert.equal(data.synthetic, true)
+  assert.equal(data.repo, 'example/synthetic')
+  const push = data.runs.find(run => run.event === 'push' && run.id === 4)
+  push.jobs = push.jobs.filter(job => job.name !== 'Windows')
+  const dir = fs.mkdtempSync(path.join(output, 'pair-'))
+  try {
+    const snapshot = path.join(dir, 'snapshot.json')
+    const file = path.join(dir, 'report.html')
+    fs.writeFileSync(snapshot, JSON.stringify(data))
+    execFileSync('python3', [
+      '-B', path.join(skill, 'scripts/replay.py'), '--offline', snapshot,
+      '--gate', 'Merge gate', '--lang', locale === 'zh' ? 'zh-CN' : 'en', '--html', file,
+    ])
+    await page.setViewportSize({ width: 840, height: 920 })
+    await page.goto(pathToFileURL(path.resolve(file)).href)
+    const pair = page.locator('#more details').filter({ hasText: locale === 'zh' ? 'PR 与推送' : 'PR vs push' })
+    await pair.locator('summary').click()
+    assert.match(await pair.innerText(), locale === 'zh' ? /Windows.*仅 PR 有记录.*失败/ : /Windows.*PR only.*failure/)
+    assert.match(await pair.innerText(), /0\/1|0 of 1/)
+    await pair.screenshot({ path: path.join(output, 'pair-' + locale + '.png') })
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 844 })
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+}
 
 async function capture(browser, name, locale) {
   const context = await browser.newContext({
@@ -65,6 +99,7 @@ async function capture(browser, name, locale) {
     await job('Windows').click()
     assert.deepEqual(await missing(), ['1'])
   }
+  await capturePair(page, locale)
   assert.deepEqual(errors, [])
   await context.close()
   console.log(name, 'OK')

@@ -16,4 +16,6 @@ preview=$(mktemp -d)
 node tools/capture_readme.cjs "$preview"
 ```
 
-Inspect both languages at README width before copying the four PNGs from the preview directory into `docs/`. Check both live links after the Pages build finishes.
+Inspect both languages at README width before copying the six PNGs from the preview directory into `docs/`. Check both live links after the Pages build finishes.
+
+The `pair-*.png` examples come from a temporary copy of the bundled fixture with only Windows removed from push run #4. The capture script runs the offline CLI, opens the comparison and checks that the PR-only failure remains visible with zero mismatches. The published interactive demo keeps both jobs for its original comparison.
