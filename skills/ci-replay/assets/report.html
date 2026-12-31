@@ -913,6 +913,7 @@
           excluded.append(p);
         }
         if (gaps) excluded.open = true;
+        gateEvidence(z);
         if (!data.synthetic && !data.review) {
           const block = disclosure(t("Review workflow dependencies", "如何核实汇总任务"));
           const key = entries[current][0];
@@ -1283,7 +1284,7 @@
           label.append(box, node("span", name));
           el("jobs").append(label);
         }
-        gateNote();
+        gateNote(z);
         el("reset").onclick = () => {
           chosen.set(key, new Set(names));
           render();

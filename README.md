@@ -59,6 +59,19 @@ Choose **Hidden runs** in the original demo. Windows failed at **Test paths with
 
 In your project, read the workflow dependencies and scripts before excluding any summary. Keep jobs that perform their own checks. A replay holds other outcomes fixed. Even zero observed misses cannot prove that dropping a check is safe.
 
+<details>
+<summary>Both tests passed. Why did the merge gate fail?</summary>
+
+In this variation of the example, Linux and Windows pass. The job still says `Merge gate`, but the failed step now says `Verify package contents`. The **Review failed steps** button appears only when a failed, single-attempt PR has failures confined to excluded jobs. The default demo has no such run.
+
+![Run 1 failed only in the excluded Merge gate. Inspect the Verify package contents step.](docs/gate-en.png)
+
+Open the job and read the command. If it checks the package itself, replay the same snapshot without `--gate` or `--review`. Keep that check in the comparison. A job name or step label alone cannot establish what ran.
+
+Recheck both PR and push when the name, dependencies, conditions or scripts change. If the job changed roles during the sample, review the periods separately.
+
+</details>
+
 ## From diagnosis to a verified fix
 
 1. **Diagnose.** Check the sample and exclusions, open a failing step and save the baseline snapshot. Fewer than three measurable failures triggers a warning.
