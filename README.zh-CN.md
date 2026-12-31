@@ -62,7 +62,7 @@ python3 skills/ci-replay/scripts/replay.py --demo --drop Windows --gate 'Merge g
 <details>
 <summary>两项测试都过了，为什么汇总任务还会失败？</summary>
 
-在这组模拟数据里，Linux 和 Windows 都通过了。任务仍叫 `Merge gate`，报错的步骤却变成了 `Verify package contents`（检查安装包内容）。点击**查看失败步骤**就能找到它。
+在这组模拟数据里，Linux 和 Windows 都通过了。任务仍叫 `Merge gate`，报错的步骤却变成了 `Verify package contents`（检查安装包内容）。只有未重跑的失败 PR 中报错的任务都已被排除，报告才会显示 **查看失败步骤**。默认演示里没有这种情况。
 
 ![第 1 次运行只有已排除的 Merge gate 报错，需要复查检查安装包内容这一步。](docs/gate-zh.png)
 

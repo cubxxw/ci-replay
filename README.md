@@ -62,7 +62,7 @@ In your project, read the workflow dependencies and scripts before excluding any
 <details>
 <summary>Both tests passed. Why did the merge gate fail?</summary>
 
-In this variation of the example, Linux and Windows pass. The job still says `Merge gate`, but the failed step now says `Verify package contents`. Choose **Review failed steps** to see what needs another look.
+In this variation of the example, Linux and Windows pass. The job still says `Merge gate`, but the failed step now says `Verify package contents`. The **Review failed steps** button appears only when a failed, single-attempt PR has failures confined to excluded jobs. The default demo has no such run.
 
 ![Run 1 failed only in the excluded Merge gate. Inspect the Verify package contents step.](docs/gate-en.png)
 
