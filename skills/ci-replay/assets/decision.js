@@ -77,10 +77,11 @@ function coverage(z) {
     );
 }
 
-function gateNote() {
+function gateNote(z) {
   const box = el("note");
   box.replaceChildren(node("span", summaryStatus()));
-  box.classList.toggle("pending", !data.review && !data.gates.length);
+  const revisit = z.isolated_gate_failures.length > 0;
+  box.classList.toggle("pending", revisit || (!data.review && !data.gates.length));
   if (data.review?.reviewer) {
     const who =
       data.review.reviewer === "agent" ? t("Reviewed by agent", "Agent 核对") : t("Human review", "人工核对");
@@ -98,6 +99,39 @@ function gateNote() {
     a.target = "_blank";
     a.rel = "noopener noreferrer";
     box.append(" · ", a);
+  }
+  if (revisit) {
+    const open = node("button", t("Review failed steps ↓", "查看失败步骤 ↓"), "quiet");
+    open.onclick = () => {
+      el("gateReview").open = true;
+      jump("gateReview");
+    };
+    box.append(
+      node("div", t(
+        "Some runs failed only in excluded jobs. Check whether those jobs still just report other results.",
+        "有些运行只有被排除的任务报错，请核对它们是否仍然只做汇总。",
+      )),
+      open,
+    );
+  }
+}
+
+function gateEvidence(z) {
+  if (!z.isolated_gate_failures.length) return;
+  const section = disclosure(t("Recheck excluded summaries", "复查已排除的汇总任务"));
+  section.id = "gateReview";
+  section.tabIndex = -1;
+  section.open = true;
+  section.append(node("p", t(
+    "Only excluded jobs reported a failure here. Inspect their steps, dependencies and scripts on both events. If they run a check themselves, replay without the exclusion.",
+    "这些运行只有已排除的任务报错。请核对 PR 和推送两侧的步骤、依赖与脚本。若任务执行了独立检查，请取消排除后重新回放。",
+  )));
+  for (const item of z.isolated_gate_failures) {
+    const row = node("p", null, "uncompared");
+    row.append(link(item.run), " · ", node("strong", item.name), " · ",
+      item.steps.join(" / ") || t("Failed step unavailable", "缺少失败步骤"));
+    if (!data.synthetic) row.append(" · ", link(item.run, item.job));
+    section.append(row);
   }
 }
 
@@ -188,6 +222,14 @@ function repair(z, lost, keep) {
     "核对运行对应的工作流版本、依赖和首个失败步骤，确认哪些任务只转发上游结果。",
   );
   const actions = [];
+  if (z.isolated_gate_failures.length) {
+    const first = z.isolated_gate_failures[0];
+    const source = data.synthetic ? "#" + first.run : link(first.run, first.job).href;
+    actions.push(t(
+      "Recheck the excluded job at " + source + " and any similar failures. Compare both events and replay without exclusions before changing checks.",
+      "先复查已排除的任务 " + source + " 及同类报错。核对 PR 和推送两侧的职责，取消排除再回放，之后再决定是否修改。",
+    ));
+  }
   if (small)
     actions.push(
       t(

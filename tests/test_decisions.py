@@ -30,6 +30,61 @@ class Decisions(unittest.TestCase):
     def report(self):
         return next(iter(r.analyze(self.snap, review=self.review).values()))
 
+    def test_only_excluded_job_fails_with_a_new_step(self):
+        # Same name and same declared prerequisites, but inspect the failed step.
+        self.review["needs"] = {"Merge gate": ["Linux", "Windows"]}
+        self.one["jobs"][1]["conclusion"] = "success"
+        self.one["jobs"][1].pop("failed_steps")
+        gate = self.one["jobs"][2]
+        gate["failed_steps"][0]["name"] = "Verify package contents"
+        z = self.report()
+        self.assertEqual(z["gate_only"], [1])
+        self.assertEqual(z["measurable"], 2)
+        self.assertEqual(z["isolated_gate_failures"], [
+            dict(run=1, job=13, name="Merge gate", steps=["Verify package contents"])
+        ])
+        without, = r.analyze(self.snap).values()
+        self.assertEqual(without["measurable"], 3)
+        self.assertEqual(without["isolated_gate_failures"], [])
+        self.assertEqual(without["sole_failure_runs"]["Merge gate"], [1])
+        for render in (r.render, r.render_chinese):
+            stream = io.StringIO()
+            with redirect_stdout(stream):
+                render(self.snap, {"workflow": z})
+            self.assertIn("Verify package contents", stream.getvalue())
+            self.assertNotIn("github.com/", stream.getvalue())
+
+    def test_isolated_summary_retains_job_ids_without_timing_or_steps(self):
+        self.one["jobs"][1]["conclusion"] = "cancelled"
+        gate = self.one["jobs"][2]
+        gate["completed_at"] = None
+        gate.pop("failed_steps")
+        self.one["jobs"].append(dict(gate, id=14))
+        z, = r.analyze(self.snap, gates=["Merge gate"]).values()
+        self.assertEqual(z["gate_only"], [])
+        self.assertEqual(z["missing"], [1])
+        self.assertEqual(z["missing_reasons"]["1"], "incomplete_timing")
+        self.assertEqual([(g["job"], g["steps"]) for g in z["isolated_gate_failures"]],
+                         [(13, []), (14, [])])
+
+    def test_summary_does_not_prompt_when_another_job_failed(self):
+        self.assertEqual(self.report()["isolated_gate_failures"], [])
+        self.one["jobs"][1]["completed_at"] = None
+        self.assertEqual(self.report()["isolated_gate_failures"], [])
+
+    def test_isolated_gate_label_stays_inert_and_links_to_the_right_job(self):
+        self.one["jobs"][1]["conclusion"] = "success"
+        self.one["jobs"][2]["failed_steps"][0]["name"] = "</script>\nnext"
+        z = self.report()
+        for render in (r.render, r.render_chinese):
+            stream = io.StringIO()
+            with redirect_stdout(stream):
+                render(dict(self.snap, synthetic=False), {"workflow": z})
+            self.assertIn("https://github.com/example/synthetic/actions/runs/1/job/13",
+                          stream.getvalue())
+            self.assertIn(r"</script>\nnext", stream.getvalue())
+        self.assertNotIn("</script>\nnext", r.html_report({"workflows": {"w": z}}, "en"))
+
     def test_separate_intervals_and_dependencies(self):
         self.review["needs"] = {"Windows": ["Linux"]}
         self.one["jobs"][0]["completed_at"] = "2026-01-01T12:00:06Z"

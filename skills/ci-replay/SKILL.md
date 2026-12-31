@@ -43,6 +43,8 @@ Preserve a private baseline via `--save` for later verification. Only the snapsh
 
 Scope comparisons to one workflow using a filename or ID. Read its dependencies when available. Find the exact job display names in `observed_pr_jobs`. Flag any downstream summary jobs that repeat an upstream result. Exclude each confirmed summary with `--gate 'Exact name'` when measuring independent signals. Do not guess based on names. Without dependency evidence, label the comparison provisional.
 
+Inspect `isolated_gate_failures` before relying on exclusions. Read the failed step and its actual command. Recheck both PR and push when the name, prerequisites, conditions, scripts or called workflows change, even if a saved review still matches. Replay the same snapshot without exclusions if the role is uncertain. A failed step label alone cannot establish a role change.
+
 Repeat `--drop NAME` for jobs being removed, or repeat `--keep NAME` for a proposed subset. Inspect each lost run, including platform, timing and setup errors. A historical counterexample is a reason to keep or replace a check. Zero observed losses never certify safe removal. This replay holds job outcomes fixed and cannot simulate a changed dependency graph.
 
 Inspect the failed step names in each timeline. A checkout or setup failure is not evidence that the named test failed. Historical step completion time does not imply the event was available immediately.

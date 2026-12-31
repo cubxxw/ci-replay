@@ -373,6 +373,26 @@ def retry_record(r, gates):
     )
 
 
+def isolated_gate_failures(runs, gates):
+    """Report evidence for review without changing timing or policy denominators."""
+    if not gates:
+        return []
+    evidence = []
+    for run in runs:
+        red = [j for j in jobs(run) if j["conclusion"] == "failure"]
+        if any(j["name"] not in gates for j in red):
+            continue
+        for job in red:
+            evidence.append(dict(
+                run=run["id"],
+                job=job["id"],
+                name=job["name"],
+                steps=[s["name"] for s in job.get("failed_steps", [])
+                       if isinstance(s.get("name"), str) and s["name"]],
+            ))
+    return evidence
+
+
 def summary(runs, keep=(), drop=(), gates=()):
     prs = [r for r in runs if r["event"] == "pull_request"]
     bad = [r for r in prs if failed(r)]
@@ -415,6 +435,7 @@ def summary(runs, keep=(), drop=(), gates=()):
         missing_reasons=incomplete,
         observed_pr_jobs=sorted({j["name"] for r in prs for j in jobs(r)}),
         gate_only=gate_only,
+        isolated_gate_failures=isolated_gate_failures(bad, gates),
         measurable=len(times),
         later_red=sum(t["later_red"] for t in times),
         sole_failure_runs=dict(unique),
@@ -529,6 +550,26 @@ def analyze(snap, keep=(), drop=(), gates=(), workflow=None, review=None):
     return reports
 
 
+def render_gate_review(snap, report, chinese=False):
+    failures = report["isolated_gate_failures"]
+    if not failures:
+        return
+    print(
+        "仅已排除的汇总任务报错。请复查失败步骤、依赖和脚本，再决定是否继续排除。"
+        if chinese else
+        "Only excluded summaries failed in these runs. Recheck steps, dependencies and scripts."
+    )
+    for item in failures:
+        rid, jid = item["run"], item["job"]
+        source = (
+            f"#{rid} / #{jid}" if snap.get("synthetic")
+            else f"https://github.com/{snap['repo']}/actions/runs/{rid}/job/{jid}"
+        )
+        steps = item["steps"] or ["缺少失败步骤" if chinese else "Failed step unavailable"]
+        print(" ", source, json.dumps(item["name"], ensure_ascii=False),
+              json.dumps(steps, ensure_ascii=False))
+
+
 def render(snap, reports):
     def evidence(rid):
         if snap.get("synthetic"):
@@ -554,6 +595,7 @@ def render(snap, reports):
                 "First attempt:",
                 json.dumps(z["first_attempt_observations"], sort_keys=True),
             )
+        render_gate_review(snap, z)
         n = z["measurable"]
         print(
             f"Single-attempt PR failures: {z['failed_once']}. Measured: {n}. "
@@ -700,6 +742,7 @@ def render_chinese(snap, reports):
             f"PR 运行 {z['pr']} 次，失败 {z['failure_total']} 次，可回放 {z['measurable']} 次。"
             f"已结束的重跑 {len(z['reruns'])} 次。"
         )
+        render_gate_review(snap, z, chinese=True)
         if z["priority"]:
             item = z["signals"][z["priority"]]
             print(
