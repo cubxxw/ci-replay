@@ -108,7 +108,7 @@ python3 skills/ci-replay/scripts/replay.py --offline "$out/history.snapshot.json
 - **看证据边界。** 回放假定其他任务结果不变，留下的报错可能来自另一处问题。没有观察到漏报，不能证明删减安全。时间间隔也不能直接换算成节省的费用。[统计口径](METHOD.md)
 
 <details>
-<summary>已经点了重跑，为什么报告还显示已结束的重跑为零？</summary>
+<summary>已经点了重跑，为什么还没计入重跑记录？</summary>
 
 这组模拟数据里，**#1** 的第二次尝试还在排队，**#2** 正在执行，**#4** 还在等待。三次运行都没有最终结果。先到 GitHub 核对任务现状，等重跑结束后再采集一次。
 

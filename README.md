@@ -108,7 +108,7 @@ python3 skills/ci-replay/scripts/replay.py --offline "$out/history.snapshot.json
 - **Limits.** The replay keeps job outcomes fixed. Other failures may be unrelated. No observed losses, missing records or an empty history cannot establish coverage, savings or a safe skip. See [how it counts](METHOD.md).
 
 <details>
-<summary>Why does a queued second attempt show zero completed reruns?</summary>
+<summary>Why hasn’t my queued second attempt been counted as a completed rerun?</summary>
 
 In this synthetic snapshot, **#1** is queued for its second attempt, **#2** is in progress and **#4** is waiting. None has a final result. Check the current jobs on GitHub and take a fresh snapshot after the rerun finishes.
 
