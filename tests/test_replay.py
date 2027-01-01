@@ -56,6 +56,48 @@ class ReplayTests(unittest.TestCase):
             jobs=[job(5, 2, "lint", "success", 20), job(6, 2, "test", "failure", 45)],
         )
 
+    def test_unfinished_runs_are_snapshot_evidence_only(self):
+        runs = [
+            run(10, status="queued", conclusion=None, run_attempt=2),
+            run(11, status="in_progress", conclusion=None),
+            run(12, True, status="waiting", conclusion=None),
+            run(13, status="unexpected label", conclusion=None),
+            run(14, conclusion="neutral"),
+            self.a,
+        ]
+        report = r.summary(runs)
+        self.assertEqual(report["unfinished_runs"], [
+            dict(run=10, event="pull_request", attempt=2, status="queued"),
+            dict(run=11, event="pull_request", attempt=1, status="in_progress"),
+            dict(run=12, event="push", attempt=1, status="waiting"),
+            dict(run=13, event="pull_request", attempt=1, status="unknown"),
+        ])
+        self.assertEqual(report["pr_outcomes"]["unfinished"], 3)
+        self.assertEqual(report["measurable"], 1)
+        self.assertEqual(report["reruns"], [])
+        self.assertEqual(report["missing"], [])
+        self.assertEqual(r.summary([self.a])["unfinished_runs"], [])
+
+    def test_unfinished_run_links_and_language(self):
+        snap = dict(repo="example/demo", branch="main", runs=[
+            run(10, status="queued", conclusion=None, run_attempt=2),
+            run(12, True, status="waiting", conclusion=None),
+        ])
+        reports = r.analyze(snap)
+        for render, label in [(r.render, "attempt 2"), (r.render_chinese, "第 2 次尝试")]:
+            for synthetic in (False, True):
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    render(dict(snap, synthetic=synthetic), reports)
+                text = out.getvalue()
+                self.assertIn("queued", text)
+                self.assertIn("waiting", text)
+                self.assertIn(label, text)
+                if synthetic:
+                    self.assertIn("#12", text)
+                    self.assertNotIn("github.com", text)
+                else:
+                    self.assertIn("https://github.com/example/demo/actions/runs/12", text)
+
     def test_early_red(self):
         t = r.timeline(self.a)
         self.assertEqual(

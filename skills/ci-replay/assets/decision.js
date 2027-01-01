@@ -6,6 +6,11 @@ function statusLabel(value) {
     cancelled: "取消",
     skipped: "跳过",
     unfinished: "未结束",
+    queued: "排队中",
+    in_progress: "执行中",
+    waiting: "等待中",
+    pending: "待处理",
+    requested: "已请求",
     unknown: "未知",
     timed_out: "超时",
     neutral: "中立",
@@ -52,6 +57,7 @@ function coverage(z) {
   ];
   const noRunner = Object.keys(z.unassigned).length;
   for (const [count, label] of [
+    [z.unfinished_runs.length, t("unfinished at capture (PR + push)", "采集时未结束（PR 和推送）")],
     [noRunner, t("unassigned", "未获得执行器")],
     [z.missing.length - noRunner, t("missing evidence", "证据不足")],
     [z.gate_only.length, t("summary only", "仅汇总失败")],
@@ -222,6 +228,11 @@ function repair(z, lost, keep) {
     "核对运行对应的工作流版本、依赖和首个失败步骤，确认哪些任务只转发上游结果。",
   );
   const actions = [];
+  if (z.unfinished_runs.length)
+    actions.push(t(
+      "Open unfinished runs in the sample. Check current jobs, approvals and runner labels before diagnosing a delay.",
+      "打开样本中未结束的运行，核对任务现状、审批和执行器标签，再判断延迟原因。",
+    ));
   if (z.isolated_gate_failures.length) {
     const first = z.isolated_gate_failures[0];
     const source = data.synthetic ? "#" + first.run : link(first.run, first.job).href;

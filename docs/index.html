@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-sxibgXE5wDdiQWoDdMB6kaml02EfNKE+Nm3Ui8TpOHE='; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-4o6ydWd28UIHDETiJKYY8BO8CQSiG5gflnPwhYcVIug='; base-uri 'none'; form-action 'none'"
     />
     <meta name="referrer" content="no-referrer" />
     <title>Which failures would you miss without Windows? · CI Replay</title>
@@ -829,7 +829,7 @@
       <footer></footer>
     </main>
     <script type="application/json" id="payload">
-      {"schema": 1, "repo": "example/synthetic", "branch": "main", "synthetic": true, "fetched": null, "gates": ["Merge gate"], "review": null, "workflows": {"100 .github/workflows/verify.yml": {"pr": 4, "push": 1, "pr_outcomes": {"failure": 3, "success": 1}, "failed_once": 3, "missing": [], "missing_reasons": {}, "observed_pr_jobs": ["Linux", "Merge gate", "Windows"], "gate_only": [], "isolated_gate_failures": [], "measurable": 3, "later_red": 1, "sole_failure_runs": {"Windows": [1], "Linux": [2]}, "reruns": [{"run": 5, "attempts": 2, "final": "success", "first_attempt": "cancellation_observed", "first_failed_jobs": []}], "extra_attempts": 1, "first_attempt_observations": {"cancellation_observed": 1}, "medians": {"first_s": 110.0, "last_s": 190.0, "gap_s": 80.0}, "paired": 1, "comparable_pairs": 1, "incomplete_pairs": 0, "discordant_pairs": 1, "compared_jobs": 2, "discordant_jobs": 1, "pairs": [{"pr": 1, "push": 4, "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "compared": 2, "differences": [{"name": "Windows", "pr_result": "failure", "push_result": "success", "pr_job": 12, "push_job": 42}], "uncompared": [], "excluded_gates": [{"name": "Merge gate", "pr_result": "failure", "push_result": "success"}], "missing_job_lists": []}], "timelines": [{"run": 1, "first_s": 160.0, "last_s": 170.0, "gap_s": 10.0, "first_jobs": ["Windows"], "later_red": false, "failures": [{"failed_steps": [{"name": "Test paths with spaces", "number": 2, "at_s": 160.0}], "name": "Windows", "job": 12, "at_s": 160.0, "before_start_s": 10.0, "elapsed_s": 150.0, "step_tail_s": 0.0, "after_needs_s": null, "setup_hint": false}]}, {"run": 2, "first_s": 40.0, "last_s": 340.0, "gap_s": 300.0, "first_jobs": ["Linux"], "later_red": false, "failures": [{"failed_steps": [{"name": "Run unit tests", "number": 2, "at_s": 40.0}], "name": "Linux", "job": 21, "at_s": 40.0, "before_start_s": 10.0, "elapsed_s": 30.0, "step_tail_s": 0.0, "after_needs_s": null, "setup_hint": false}]}, {"run": 3, "first_s": 110.0, "last_s": 190.0, "gap_s": 80.0, "first_jobs": ["Linux"], "later_red": true, "failures": [{"failed_steps": [{"name": "Run unit tests", "number": 2, "at_s": 110.0}], "name": "Linux", "job": 31, "at_s": 110.0, "before_start_s": 20.0, "elapsed_s": 90.0, "step_tail_s": 0.0, "after_needs_s": null, "setup_hint": false}, {"failed_steps": [{"name": "Test paths with spaces", "number": 2, "at_s": 180.0}], "name": "Windows", "job": 32, "at_s": 180.0, "before_start_s": 30.0, "elapsed_s": 150.0, "step_tail_s": 0.0, "after_needs_s": null, "setup_hint": false}]}], "what_if": {"mode": "drop", "names": ["Windows"], "retained": 2, "lost_runs": [1], "verdict": "counterexample"}, "signals": {"Linux": {"count": 1, "example": 2, "before_start_s": {"median": 10.0, "n": 1}, "step_tail_s": {"median": 0.0, "n": 1}, "after_needs_s": {"median": null, "n": 0}}, "Windows": {"count": 1, "example": 1, "before_start_s": {"median": 10.0, "n": 1}, "step_tail_s": {"median": 0.0, "n": 1}, "after_needs_s": {"median": null, "n": 0}}}, "priority": "Linux", "failure_total": 3, "retry_failures": 0, "push_outcomes": {"success": 1}, "unassigned": {}}}}
+      {"schema": 1, "repo": "example/synthetic", "branch": "main", "synthetic": true, "fetched": null, "gates": ["Merge gate"], "review": null, "workflows": {"100 .github/workflows/verify.yml": {"pr": 4, "push": 1, "pr_outcomes": {"failure": 3, "success": 1}, "unfinished_runs": [], "failed_once": 3, "missing": [], "missing_reasons": {}, "observed_pr_jobs": ["Linux", "Merge gate", "Windows"], "gate_only": [], "isolated_gate_failures": [], "measurable": 3, "later_red": 1, "sole_failure_runs": {"Windows": [1], "Linux": [2]}, "reruns": [{"run": 5, "attempts": 2, "final": "success", "first_attempt": "cancellation_observed", "first_failed_jobs": []}], "extra_attempts": 1, "first_attempt_observations": {"cancellation_observed": 1}, "medians": {"first_s": 110.0, "last_s": 190.0, "gap_s": 80.0}, "paired": 1, "comparable_pairs": 1, "incomplete_pairs": 0, "discordant_pairs": 1, "compared_jobs": 2, "discordant_jobs": 1, "pairs": [{"pr": 1, "push": 4, "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "compared": 2, "differences": [{"name": "Windows", "pr_result": "failure", "push_result": "success", "pr_job": 12, "push_job": 42}], "uncompared": [], "excluded_gates": [{"name": "Merge gate", "pr_result": "failure", "push_result": "success"}], "missing_job_lists": []}], "timelines": [{"run": 1, "first_s": 160.0, "last_s": 170.0, "gap_s": 10.0, "first_jobs": ["Windows"], "later_red": false, "failures": [{"failed_steps": [{"name": "Test paths with spaces", "number": 2, "at_s": 160.0}], "name": "Windows", "job": 12, "at_s": 160.0, "before_start_s": 10.0, "elapsed_s": 150.0, "step_tail_s": 0.0, "after_needs_s": null, "setup_hint": false}]}, {"run": 2, "first_s": 40.0, "last_s": 340.0, "gap_s": 300.0, "first_jobs": ["Linux"], "later_red": false, "failures": [{"failed_steps": [{"name": "Run unit tests", "number": 2, "at_s": 40.0}], "name": "Linux", "job": 21, "at_s": 40.0, "before_start_s": 10.0, "elapsed_s": 30.0, "step_tail_s": 0.0, "after_needs_s": null, "setup_hint": false}]}, {"run": 3, "first_s": 110.0, "last_s": 190.0, "gap_s": 80.0, "first_jobs": ["Linux"], "later_red": true, "failures": [{"failed_steps": [{"name": "Run unit tests", "number": 2, "at_s": 110.0}], "name": "Linux", "job": 31, "at_s": 110.0, "before_start_s": 20.0, "elapsed_s": 90.0, "step_tail_s": 0.0, "after_needs_s": null, "setup_hint": false}, {"failed_steps": [{"name": "Test paths with spaces", "number": 2, "at_s": 180.0}], "name": "Windows", "job": 32, "at_s": 180.0, "before_start_s": 30.0, "elapsed_s": 150.0, "step_tail_s": 0.0, "after_needs_s": null, "setup_hint": false}]}], "what_if": {"mode": "drop", "names": ["Windows"], "retained": 2, "lost_runs": [1], "verdict": "counterexample"}, "signals": {"Linux": {"count": 1, "example": 2, "before_start_s": {"median": 10.0, "n": 1}, "step_tail_s": {"median": 0.0, "n": 1}, "after_needs_s": {"median": null, "n": 0}}, "Windows": {"count": 1, "example": 1, "before_start_s": {"median": 10.0, "n": 1}, "step_tail_s": {"median": 0.0, "n": 1}, "after_needs_s": {"median": null, "n": 0}}}, "priority": "Linux", "failure_total": 3, "retry_failures": 0, "push_outcomes": {"success": 1}, "unassigned": {}}}}
     </script>
     <script>
       "use strict";
@@ -860,6 +860,11 @@ function statusLabel(value) {
     cancelled: "取消",
     skipped: "跳过",
     unfinished: "未结束",
+    queued: "排队中",
+    in_progress: "执行中",
+    waiting: "等待中",
+    pending: "待处理",
+    requested: "已请求",
     unknown: "未知",
     timed_out: "超时",
     neutral: "中立",
@@ -906,6 +911,7 @@ function coverage(z) {
   ];
   const noRunner = Object.keys(z.unassigned).length;
   for (const [count, label] of [
+    [z.unfinished_runs.length, t("unfinished at capture (PR + push)", "采集时未结束（PR 和推送）")],
     [noRunner, t("unassigned", "未获得执行器")],
     [z.missing.length - noRunner, t("missing evidence", "证据不足")],
     [z.gate_only.length, t("summary only", "仅汇总失败")],
@@ -1076,6 +1082,11 @@ function repair(z, lost, keep) {
     "核对运行对应的工作流版本、依赖和首个失败步骤，确认哪些任务只转发上游结果。",
   );
   const actions = [];
+  if (z.unfinished_runs.length)
+    actions.push(t(
+      "Open unfinished runs in the sample. Check current jobs, approvals and runner labels before diagnosing a delay.",
+      "打开样本中未结束的运行，核对任务现状、审批和执行器标签，再判断延迟原因。",
+    ));
   if (z.isolated_gate_failures.length) {
     const first = z.isolated_gate_failures[0];
     const source = data.synthetic ? "#" + first.run : link(first.run, first.job).href;
@@ -1336,6 +1347,19 @@ function verification(z) {
                 .join("  ·  "),
           ),
         );
+        if (z.unfinished_runs.length) {
+          excluded.append(node("p", t(
+            "Unfinished at capture. Check current jobs on GitHub. Run status alone gives no queue duration or cause.",
+            "采集时尚未结束。打开运行核对任务现状，单凭运行状态无法判断排队时长或原因。",
+          )));
+          for (const run of z.unfinished_runs) {
+            const p = node("p");
+            const event = run.event === "pull_request" ? "PR" : t("Push", "推送");
+            const attempt = t("attempt " + run.attempt, "第 " + run.attempt + " 次尝试");
+            p.append(link(run.run), " · ", event, " · ", attempt, " · ", statusLabel(run.status));
+            excluded.append(p);
+          }
+        }
         for (const id of [...z.missing, ...z.gate_only]) {
           const p = node("p");
           p.append(
@@ -1348,7 +1372,7 @@ function verification(z) {
           for (const job of z.unassigned[id] || []) p.append(" ", link(id, job));
           excluded.append(p);
         }
-        if (gaps) excluded.open = true;
+        if (gaps || (!z.measurable && z.unfinished_runs.length)) excluded.open = true;
         gateEvidence(z);
         if (!data.synthetic && !data.review) {
           const block = disclosure(t("Review workflow dependencies", "如何核实汇总任务"));
@@ -1552,7 +1576,13 @@ function verification(z) {
         repair(z, lost, keep);
         const title = el("verdict");
         title.className = "";
-        if (!n) {
+        if (!n && z.unfinished_runs.length) {
+          title.textContent = t("Some runs were still open at capture", "采集时还有运行未结束");
+          set("answer", t(
+            "No replayable PR failures yet. Keep all checks. Select Inspect sample to see which runs were queued, running or waiting.",
+            "暂无可回放的 PR 失败记录。保留全部检查，点“核对样本”查看哪些运行还在排队、执行或等待。",
+          ));
+        } else if (!n) {
           title.textContent = t("Insufficient failure history", "缺少可计时的失败记录");
           set(
             "answer",
