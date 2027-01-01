@@ -102,9 +102,19 @@ python3 skills/ci-replay/scripts/replay.py --offline "$out/history.snapshot.json
 ```
 
 - **看时间线。** 实色段从创建运行到首个失败任务结束，斜纹段延伸至最后一个任务结束。[Vite 的一次运行](https://github.com/vitejs/vite/actions/runs/52217584784)在第 45 秒就发现了 lint 失败，macOS 到第 188 秒才报错。可以提前排查，同时保留后续检查。
+- **CI 还没跑完？** 点 **核对样本**，查看采集时还在排队、执行或等待的 PR 和推送，以及各自是第几次尝试。点运行编号核对任务现状。仅凭“等待中”无法判断是否需要增加执行器。
 - **看重跑。** 第一次被取消、后来通过，不能证明测试不稳定。
 - **看重复执行。** 假设 PR 的 Windows 测试失败，推送时只跑了 Linux。两边 Linux 都通过，同名任务的差异就是 0。展开「PR 与推送」，先看「仅 PR 有记录」和「仅推送有记录」。即使提交标识相同，实际也可能[检出不同版本](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request)。
 - **看证据边界。** 回放假定其他任务结果不变，留下的报错可能来自另一处问题。没有观察到漏报，不能证明删减安全。时间间隔也不能直接换算成节省的费用。[统计口径](METHOD.md)
+
+<details>
+<summary>已经点了重跑，为什么报告还显示已结束的重跑为零？</summary>
+
+这组模拟数据里，**#1** 的第二次尝试还在排队，**#2** 正在执行，**#4** 还在等待。三次运行都没有最终结果。先到 GitHub 核对任务现状，等重跑结束后再采集一次。
+
+![采集时，PR 运行 1 的第二次尝试正在排队，PR 运行 2 正在执行，推送运行 4 正在等待。](docs/waiting-zh.png)
+
+</details>
 
 <details>
 <summary>为什么差异是 0，Windows 的失败却还在？</summary>

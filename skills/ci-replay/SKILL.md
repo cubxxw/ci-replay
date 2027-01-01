@@ -49,6 +49,8 @@ Repeat `--drop NAME` for jobs being removed, or repeat `--keep NAME` for a propo
 
 Inspect the failed step names in each timeline. A checkout or setup failure is not evidence that the named test failed. Historical step completion time does not imply the event was available immediately.
 
+For entries in `unfinished_runs`, report the attempt and status at capture. Open the run to verify current jobs, approvals and runner labels before attributing a delay. Never estimate queue duration from run status alone.
+
 For slow feedback, separate the interval before a job started from its elapsed time. Neither measures cost. The interval after first failure is an opportunity for earlier triage. Keep other tasks running. A later red job may only summarize the first. For reruns, compare first-attempt job conclusions with final run status. A cancellation does not establish flakiness.
 
 For same-head pairs, inspect `missing_job_lists`, `uncompared` and `excluded_gates` before `differences`. Distinguish absent jobs from skipped jobs and repeated names. Treat zero disagreements as a result about the compared subset only. A gate name applies to both events, so verify its role on both before excluding it. Compare actual checkout, base, event, command, dependency versions, environment, trust and side effects before proposing reuse. A matching head SHA alone is insufficient. PR and push samples do not include merge groups or release events such as workflow_run.

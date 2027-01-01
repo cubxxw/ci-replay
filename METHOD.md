@@ -6,6 +6,8 @@ Live mode calls the GitHub.com REST API through an existing GitHub CLI session. 
 
 For each event, pull the newest N [workflow runs](https://docs.github.com/en/rest/actions/workflow-runs) at collection time. The default is 20 per event across the requested scope, not 20 per workflow. Each page has at most 100 results. GitHub limits filtered histories and may return fewer runs than requested. These are two moving windows. The sample is neither random nor a count of distinct PRs.
 
+Each workflow lists `unfinished_runs` from the same [run records](https://docs.github.com/en/rest/actions/workflow-runs#list-workflow-runs-for-a-repository). Each item carries the run ID, event, attempt and status at capture. Unrecognized active states appear as `unknown`. These entries need no job requests and do not enter failure timing, completed reruns or paired comparisons. The link opens the run on GitHub, where a later attempt may already have finished. Inspect individual jobs before attributing a delay to runner capacity.
+
 Read [first-attempt jobs](https://docs.github.com/en/rest/actions/workflow-jobs) sequentially for single-attempt failed PR runs, completed PR reruns and successful or failed runs in eligible pairs. Each run adds one request per job page. The number of included jobs is checked against the endpoint total. Errors abort collection rather than silently filling in an empty history. A stale or interrupted live query can be repeated. Save once with `--save FILE` to avoid repeat reads while comparing policies. An existing file is never overwritten.
 
 ## Evidence and exclusions

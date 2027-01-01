@@ -102,9 +102,19 @@ python3 skills/ci-replay/scripts/replay.py --offline "$out/history.snapshot.json
 ```
 
 - **Timing.** Each bar starts at run creation. The solid segment ends at the first measured job failure. Stripes extend to the last job completion. In [this Vite run](https://github.com/vitejs/vite/actions/runs/52217584784), lint failed at 45 seconds, macOS failed at 188 and the run finished at 296. Early investigation could see the first failure while preserving later evidence.
+- **Still waiting?** Choose **Inspect sample** to see each unfinished PR or push, its attempt and its status at capture. Open the run number to check current jobs. A waiting run alone cannot tell you whether you need more runners.
 - **Reruns.** Check first-attempt job outcomes separately from final status. Cancellation followed by success cannot establish flakiness.
 - **PR vs push.** Imagine Windows fails on the PR but never runs on push. If Linux passes on both, the one shared job agrees. Open **PR vs push** and check **PR only** and **Push only** before counting mismatches. The [actual checkout](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request) can differ across events.
 - **Limits.** The replay keeps job outcomes fixed. Other failures may be unrelated. No observed losses, missing records or an empty history cannot establish coverage, savings or a safe skip. See [how it counts](METHOD.md).
+
+<details>
+<summary>Why does a queued second attempt show zero completed reruns?</summary>
+
+In this synthetic snapshot, **#1** is queued for its second attempt, **#2** is in progress and **#4** is waiting. None has a final result. Check the current jobs on GitHub and take a fresh snapshot after the rerun finishes.
+
+![PR 1 queued for attempt 2, PR 2 in progress, push 4 waiting at capture.](docs/waiting-en.png)
+
+</details>
 
 <details>
 <summary>How can zero mismatches hide a Windows failure?</summary>

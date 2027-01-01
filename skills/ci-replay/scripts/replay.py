@@ -21,6 +21,14 @@ from insights import profile, validate_review, verify
 RUN = "id event workflow_id path head_sha created_at run_attempt status conclusion".split()
 JOB = "id run_id run_attempt name started_at completed_at status conclusion".split()
 
+ACTIVE_STATES = {
+    "queued": "排队中",
+    "in_progress": "执行中",
+    "waiting": "等待中",
+    "pending": "待处理",
+    "requested": "已请求",
+}
+
 
 def fields(row, keys):
     return {k: row.get(k) for k in keys}
@@ -430,6 +438,13 @@ def summary(runs, keep=(), drop=(), gates=()):
         pr=len(prs),
         push=len(runs) - len(prs),
         pr_outcomes=dict(Counter(str(r["conclusion"] or "unfinished") for r in prs)),
+        unfinished_runs=[
+            dict(
+                run=r["id"], event=r["event"], attempt=r["run_attempt"],
+                status=r["status"] if r["status"] in ACTIVE_STATES else "unknown",
+            )
+            for r in runs if r["status"] != "completed"
+        ],
         failed_once=len(bad),
         missing=missing,
         missing_reasons=incomplete,
@@ -550,6 +565,26 @@ def analyze(snap, keep=(), drop=(), gates=(), workflow=None, review=None):
     return reports
 
 
+def render_unfinished(snap, report, chinese=False):
+    if not report["unfinished_runs"]:
+        return
+    print(
+        "采集时尚未结束。请打开运行核对当前任务，单凭状态无法判断排队时长或原因。"
+        if chinese else
+        "Unfinished at capture. Check current jobs on GitHub. Status alone gives no queue duration or cause."
+    )
+    for item in report["unfinished_runs"]:
+        rid, attempt, state = item["run"], item["attempt"], item["status"]
+        source = (
+            f"#{rid}" if snap.get("synthetic")
+            else f"https://github.com/{snap['repo']}/actions/runs/{rid}"
+        )
+        event = "PR" if item["event"] == "pull_request" else ("推送" if chinese else "Push")
+        print(" ", source, event,
+              f"第 {attempt} 次尝试" if chinese else f"attempt {attempt}",
+              ACTIVE_STATES.get(state, "未知") + f" ({state})" if chinese else state)
+
+
 def render_gate_review(snap, report, chinese=False):
     failures = report["isolated_gate_failures"]
     if not failures:
@@ -595,6 +630,7 @@ def render(snap, reports):
                 "First attempt:",
                 json.dumps(z["first_attempt_observations"], sort_keys=True),
             )
+        render_unfinished(snap, z)
         render_gate_review(snap, z)
         n = z["measurable"]
         print(
@@ -742,6 +778,7 @@ def render_chinese(snap, reports):
             f"PR 运行 {z['pr']} 次，失败 {z['failure_total']} 次，可回放 {z['measurable']} 次。"
             f"已结束的重跑 {len(z['reruns'])} 次。"
         )
+        render_unfinished(snap, z, chinese=True)
         render_gate_review(snap, z, chinese=True)
         if z["priority"]:
             item = z["signals"][z["priority"]]

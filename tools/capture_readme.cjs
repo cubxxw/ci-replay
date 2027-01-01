@@ -16,7 +16,16 @@ async function captureVariant(page, locale, variant) {
   const data = JSON.parse(fs.readFileSync(path.join(skill, 'assets/demo.json'), 'utf8'))
   assert.equal(data.synthetic, true)
   assert.equal(data.repo, 'example/synthetic')
-  if (variant === 'pair') {
+  if (variant === 'waiting') {
+    const states = new Map([[1, 'queued'], [2, 'in_progress'], [4, 'waiting']])
+    data.runs = data.runs.filter(run => states.has(run.id))
+    for (const run of data.runs) {
+      run.status = states.get(run.id)
+      run.conclusion = null
+      run.run_attempt = run.id === 1 ? 2 : 1
+      delete run.jobs
+    }
+  } else if (variant === 'pair') {
     const push = data.runs.find(run => run.event === 'push' && run.id === 4)
     push.jobs = push.jobs.filter(job => job.name !== 'Windows')
   } else {
@@ -34,12 +43,23 @@ async function captureVariant(page, locale, variant) {
     fs.writeFileSync(snapshot, JSON.stringify(data))
     execFileSync('python3', [
       '-B', path.join(skill, 'scripts/replay.py'), '--offline', snapshot,
-      '--gate', 'Merge gate', '--lang', locale === 'zh' ? 'zh-CN' : 'en', '--html', file,
+      ...(variant === 'waiting' ? [] : ['--gate', 'Merge gate']),
+      '--lang', locale === 'zh' ? 'zh-CN' : 'en', '--html', file,
     ])
     await page.setViewportSize({ width: 840, height: 920 })
     await page.goto(pathToFileURL(path.resolve(file)).href)
     let panel
-    if (variant === 'pair') {
+    if (variant === 'waiting') {
+      panel = page.locator('#more details').first()
+      assert.ok(await panel.evaluate(el => el.open))
+      await panel.locator('summary').click()
+      await page.locator('#coverage button').click()
+      const text = await panel.innerText()
+      assert.match(text, locale === 'zh' ? /#1.*PR.*第 2 次尝试.*排队中/ : /#1.*PR.*attempt 2.*queued/)
+      assert.match(text, locale === 'zh' ? /#2.*PR.*执行中/ : /#2.*PR.*in progress/)
+      assert.match(text, locale === 'zh' ? /#4.*推送.*等待中/ : /#4.*Push.*waiting/)
+      assert.equal(await panel.locator('a').count(), 0)
+    } else if (variant === 'pair') {
       panel = page.locator('#more details').filter({ hasText: locale === 'zh' ? 'PR 与推送' : 'PR vs push' })
       await panel.locator('summary').click()
       assert.match(await panel.innerText(), locale === 'zh' ? /Windows.*仅 PR 有记录.*失败/ : /Windows.*PR only.*failure/)
@@ -121,6 +141,7 @@ async function capture(browser, name, locale) {
   }
   await captureVariant(page, locale, 'pair')
   await captureVariant(page, locale, 'gate')
+  await captureVariant(page, locale, 'waiting')
   assert.deepEqual(errors, [])
   await context.close()
   console.log(name, 'OK')

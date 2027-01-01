@@ -900,6 +900,19 @@
                 .join("  ·  "),
           ),
         );
+        if (z.unfinished_runs.length) {
+          excluded.append(node("p", t(
+            "Unfinished at capture. Check current jobs on GitHub. Run status alone gives no queue duration or cause.",
+            "采集时尚未结束。打开运行核对任务现状，单凭运行状态无法判断排队时长或原因。",
+          )));
+          for (const run of z.unfinished_runs) {
+            const p = node("p");
+            const event = run.event === "pull_request" ? "PR" : t("Push", "推送");
+            const attempt = t("attempt " + run.attempt, "第 " + run.attempt + " 次尝试");
+            p.append(link(run.run), " · ", event, " · ", attempt, " · ", statusLabel(run.status));
+            excluded.append(p);
+          }
+        }
         for (const id of [...z.missing, ...z.gate_only]) {
           const p = node("p");
           p.append(
@@ -912,7 +925,7 @@
           for (const job of z.unassigned[id] || []) p.append(" ", link(id, job));
           excluded.append(p);
         }
-        if (gaps) excluded.open = true;
+        if (gaps || (!z.measurable && z.unfinished_runs.length)) excluded.open = true;
         gateEvidence(z);
         if (!data.synthetic && !data.review) {
           const block = disclosure(t("Review workflow dependencies", "如何核实汇总任务"));
@@ -1116,7 +1129,13 @@
         repair(z, lost, keep);
         const title = el("verdict");
         title.className = "";
-        if (!n) {
+        if (!n && z.unfinished_runs.length) {
+          title.textContent = t("Some runs were still open at capture", "采集时还有运行未结束");
+          set("answer", t(
+            "No replayable PR failures yet. Keep all checks. Select Inspect sample to see which runs were queued, running or waiting.",
+            "暂无可回放的 PR 失败记录。保留全部检查，点“核对样本”查看哪些运行还在排队、执行或等待。",
+          ));
+        } else if (!n) {
           title.textContent = t("Insufficient failure history", "缺少可计时的失败记录");
           set(
             "answer",
